@@ -8,12 +8,11 @@ import { getDocument, getState, listDocuments, setState, updateDocument, type St
 import { backupDocument, findSameContent, keyState, removeDocument, storeDocument } from "../documentStore";
 import { runSync } from "../documentSync";
 import { listTypes } from "../documentTypes";
-import { isExternalConfigured } from "../externalSite";
 import { todayLocal } from "../recurrence";
 import { requireProperty } from "../repository";
 import { isPresent } from "../storage";
 import { backupPath, localPath } from "../storagePaths";
-import { syndicPropertyId } from "../syndicDownload";
+import { legacyAccess, syndicPropertyId } from "../syndicDownload";
 import { createNoticeExpenses } from "../noticeExpenses";
 import { noticeKindOf } from "../noticeTypes";
 import { cleanId, cleanName, HttpError, isDate } from "../validation";
@@ -53,7 +52,7 @@ storedDocumentsRouter.get("/properties/:pid/documents", (req, res) => {
     }),
     secondStorage,
     syndicPropertyId: syndicPropertyId(),
-    syndicConfigured: isExternalConfigured(),
+    syndicConfigured: !!legacyAccess(),
     lastCheckError: getState("last_check_error") ?? null,
   });
 });
