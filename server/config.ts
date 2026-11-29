@@ -5,9 +5,9 @@ import { fileURLToPath } from "node:url";
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 // Variables du fichier .env (site externe, PORT, DATA_DIR…). Les variables déjà définies dans
-// l'environnement l'emportent sur le fichier.
+// l'environnement l'emportent sur le fichier. NO_ENV_FILE (tests) : le fichier est ignoré.
 const envFile = path.join(root, ".env");
-if (fs.existsSync(envFile)) process.loadEnvFile(envFile);
+if (!process.env.NO_ENV_FILE && fs.existsSync(envFile)) process.loadEnvFile(envFile);
 
 export const dataDir = process.env.DATA_DIR || path.join(root, "data");
 export const backupDir = path.join(dataDir, "backups");
