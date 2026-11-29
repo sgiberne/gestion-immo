@@ -32,7 +32,10 @@ export function cleanEntry(x: any): { id: string; kind: Kind; date: string; labe
   return { id, kind: x.kind, date: x.date, label, cents: x.cents };
 }
 
-export const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+/** AAAA-MM-JJ d'un jour qui existe (Date.parse reporterait le 30 février au mois de mars). */
+export const isDate = (v: unknown): v is string =>
+  typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) &&
+  new Date(v).toISOString().startsWith(v);
 
 export function cleanRule(x: any) {
   const base = cleanEntry({ ...x, date: x?.startDate, id: undefined });

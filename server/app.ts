@@ -9,6 +9,7 @@ import { externalRouter } from "./routes/external";
 import { entriesRouter } from "./routes/entries";
 import { propertiesRouter } from "./routes/properties";
 import { recurrencesRouter } from "./routes/recurrences";
+import { storedDocumentsRouter } from "./routes/storedDocuments";
 import { HttpError } from "./validation";
 
 /** Les routes lèvent des HttpError ; les doublons de nom (contrainte UNIQUE) deviennent des 409 ;
@@ -19,7 +20,9 @@ function errorHandler(err: Error, _req: Request, res: Response, _next: NextFunct
   if (/UNIQUE/.test(err.message)) return void res.status(409).json({ error: "Ce nom existe déjà." });
   const status = (err as { status?: unknown }).status;
   if (typeof status === "number" && status >= 400 && status < 500) {
-    const error = status === 413 ? "Requête trop volumineuse." : "Requête invalide : JSON attendu (objet ou liste).";
+    const error = status === 413 ? "Requête trop volumineuse."
+      : (err as { type?: unknown }).type === "entity.parse.failed" ? "Requête invalide : JSON attendu (objet ou liste)."
+      : "Requête invalide.";
     return void res.status(status).json({ error });
   }
   console.error(err);
@@ -36,7 +39,7 @@ export function createApp(): express.Express {
     generateRecurrences();
     next();
   });
-  app.use("/api", propertiesRouter, categoriesRouter, entriesRouter, recurrencesRouter, dataTransferRouter, documentsRouter, externalRouter);
+  app.use("/api", propertiesRouter, categoriesRouter, entriesRouter, recurrencesRouter, dataTransferRouter, documentsRouter, externalRouter, storedDocumentsRouter);
   app.use("/api", errorHandler);
 
   if (fs.existsSync(distDir)) app.use(express.static(distDir));

@@ -1,0 +1,54 @@
+// Enregistrement d'un document : fichier local et ligne en base, puis copie sur la clé.
+import fs from "node:fs";
+import { secondStorageDir } from "./config";
+import { deleteDocumentRow, getState, insertDocument, type StoredDocument } from "./documentRepository";
+import { copyFileAtomic, isPresent, secondStorageState, writeFileAtomic, type SecondStorage } from "./storage";
+import { backupPath, localPath, takenOnDisk } from "./storagePaths";
+import { HttpError } from "./validation";
+
+export const keyState = (): SecondStorage => secondStorageState(secondStorageDir, getState("db_id")!);
+
+/** Écrit le PDF sur le premier stockage et l'enregistre. Sans `await` : choix du chemin et écriture d'un bloc. */
+export function storeDocument(meta: Parameters<typeof insertDocument>[0], data: Buffer): StoredDocument {
+  const doc = insertDocument(meta, takenOnDisk(keyState() === "ok"));
+  try {
+    writeFileAtomic(localPath(doc.relPath), data);
+  } catch (err) {
+    deleteDocumentRow(doc.id);
+    throw err;
+  }
+  return doc;
+}
+
+/** Copie le fichier local sur la clé (qui doit être « ok »). */
+export const backupDocument = (doc: StoredDocument): void =>
+  copyFileAtomic(localPath(doc.relPath), backupPath(doc.relPath), secondStorageDir);
+
+/**
+ * Le fichier de la clé est-il la copie de ce document ? Le même chemin peut porter un autre document (base
+ * restaurée…). Sans fichier local à comparer, la taille fait foi. Lève si la clé ne peut pas être lue.
+ */
+function isOwnCopy(key: string, doc: StoredDocument): boolean {
+  const stat = fs.statSync(key, { throwIfNoEntry: false });
+  if (!stat?.isFile() || stat.size !== doc.size) return false;
+  const local = localPath(doc.relPath);
+  return !isPresent(local, doc.size) || fs.readFileSync(local).equals(fs.readFileSync(key));
+}
+
+const refused = (): HttpError => new HttpError(409, "La clé refuse la suppression : le document est conservé.");
+
+/** Efface le document des deux stockages puis de la base ; si la clé refuse, rien d'autre n'est touché. */
+export function removeDocument(doc: StoredDocument, keyOk: boolean): void {
+  if (keyOk) {
+    const key = backupPath(doc.relPath);
+    try {
+      if (isOwnCopy(key, doc)) fs.rmSync(key);
+    } catch {
+      throw refused();
+    }
+    // clé retirée entre-temps : « fichier absent » ne voulait pas dire « pas de copie »
+    if (keyState() !== "ok") throw refused();
+  }
+  fs.rmSync(localPath(doc.relPath), { force: true });
+  deleteDocumentRow(doc.id);
+}

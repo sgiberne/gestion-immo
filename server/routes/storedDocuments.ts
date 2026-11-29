@@ -1,0 +1,107 @@
+// Documents conservés : liste par logement, ajout manuel, ouverture et suppression.
+import express, { Router } from "express";
+import { secondStorageDir } from "../config";
+import { row } from "../db";
+import { snapshotDatabase } from "../dbSnapshot";
+import { DOCUMENT_TYPES } from "../documentPaths";
+import { getDocument, listDocuments, type StoredDocument } from "../documentRepository";
+import { backupDocument, keyState, removeDocument, storeDocument } from "../documentStore";
+import { todayLocal } from "../recurrence";
+import { requireProperty } from "../repository";
+import { isPresent } from "../storage";
+import { backupPath, localPath } from "../storagePaths";
+import { cleanName, HttpError, isDate } from "../validation";
+
+export const storedDocumentsRouter = Router();
+
+function expenseView(d: StoredDocument) {
+  if (!d.expenseStatus) return null;
+  const gone = !!d.expenseEntryId && !row("SELECT id FROM entries WHERE id = ?", d.expenseEntryId);
+  return { status: gone ? "deleted" : d.expenseStatus, cents: d.expenseCents, error: d.expenseError };
+}
+
+function view(d: StoredDocument, keyOk: boolean) {
+  return {
+    id: d.id, name: d.name, type: d.type, source: d.source, docDate: d.docDate, addedDate: d.addedDate,
+    local: isPresent(localPath(d.relPath), d.size),
+    backup: keyOk && isPresent(backupPath(d.relPath), d.size),
+    expense: expenseView(d),
+  };
+}
+
+storedDocumentsRouter.get("/properties/:pid/documents", (req, res) => {
+  requireProperty(req.params.pid);
+  const secondStorage = keyState();
+  res.json({
+    documents: listDocuments(req.params.pid).map((d) => view(d, secondStorage === "ok")),
+    secondStorage,
+  });
+});
+
+const pdfBody = express.raw({ type: "application/pdf", limit: "30mb" });
+
+storedDocumentsRouter.post("/properties/:pid/documents", pdfBody, (req, res) => {
+  const pid = req.params.pid;
+  requireProperty(pid);
+  const name = cleanName(req.query.name);
+  const { type, date } = req.query;
+  if (typeof type !== "string" || !DOCUMENT_TYPES.includes(type)) throw new HttpError(400, "Type de document inconnu.");
+  if (!isDate(date)) throw new HttpError(400, "Date du document invalide.");
+  const data: unknown = req.body;
+  if (!Buffer.isBuffer(data) || data.subarray(0, 5).toString("latin1") !== "%PDF-")
+    throw new HttpError(400, "Ce fichier n'est pas un PDF.");
+
+  const doc = storeDocument({
+    propertyId: pid, name, type, source: "manuel", docDate: date, addedDate: todayLocal(),
+    size: data.length, externalId: null, seen: 1,
+  }, data);
+  if (keyState() === "ok") {
+    try {
+      backupDocument(doc);
+    } catch (err) {
+      // le document est enregistré : la copie sera retentée par la synchronisation
+      console.warn("Copie sur la clé impossible :", err instanceof Error ? err.message : err);
+    }
+  }
+  snapshotDatabase(secondStorageDir);
+  res.status(201).json({ id: doc.id });
+});
+
+function requireDocument(id: string): StoredDocument {
+  const doc = getDocument(id);
+  if (!doc) throw new HttpError(404, "Document introuvable.");
+  return doc;
+}
+
+storedDocumentsRouter.get("/documents/:id/file", (req, res, next) => {
+  const doc = requireDocument(req.params.id);
+  const local = localPath(doc.relPath);
+  const file = isPresent(local, doc.size) ? local
+    : keyState() === "ok" && isPresent(backupPath(doc.relPath), doc.size) ? backupPath(doc.relPath)
+    : null;
+  if (!file) throw new HttpError(404, "Fichier introuvable sur les deux stockages.");
+  const fileName = encodeURIComponent(`${doc.name.replace(/\.pdf$/i, "")}.pdf`).replace(/'/g, "%27");
+  const headers = { "content-type": "application/pdf", "content-disposition": `inline; filename*=UTF-8''${fileName}` };
+  // dotfiles : les dossiers de stockage peuvent se trouver sous un dossier caché
+  res.sendFile(file, { headers, dotfiles: "allow" }, (err) => {
+    if (!err) return;
+    // lecture interrompue en cours d'envoi (clé retirée) : couper, sinon le navigateur attend sans fin
+    if (res.headersSent) return void res.destroy();
+    res.removeHeader("content-disposition");
+    res.type("json"); // les en-têtes du PDF ne valent plus pour le message d'erreur
+    next(err);
+  });
+});
+
+storedDocumentsRouter.delete("/documents/:id", (req, res) => {
+  const doc = requireDocument(req.params.id);
+  if (doc.source === "syndic") throw new HttpError(409, "Un document du syndic ne peut pas être supprimé.");
+  const state = keyState();
+  if (state === "absent")
+    throw new HttpError(409, "Clé de sauvegarde absente : suppression impossible, pour ne pas y laisser de copie.");
+  if (state === "autre-base")
+    throw new HttpError(409, "Cette clé contient la sauvegarde d'une autre base : suppression impossible.");
+  removeDocument(doc, state === "ok");
+  snapshotDatabase(secondStorageDir);
+  res.status(204).end();
+});

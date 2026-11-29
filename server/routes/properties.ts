@@ -23,11 +23,13 @@ propertiesRouter.put("/properties/:id", (req, res) => {
   res.status(204).end();
 });
 
-// Refusée si le logement contient des opérations, ou s'il est le dernier ; ses catégories et règles partent avec lui.
+// Refusée si le logement contient des opérations ou des documents, ou s'il est le dernier ; ses catégories et règles partent avec lui.
 propertiesRouter.delete("/properties/:id", (req, res) => {
   requireProperty(req.params.id);
   const n = row<{ n: number }>("SELECT COUNT(*) AS n FROM entries WHERE property_id = ?", req.params.id)!.n;
   if (n > 0) throw new HttpError(409, "Ce logement contient des opérations : suppression impossible.");
+  if (row("SELECT id FROM documents WHERE property_id = ? LIMIT 1", req.params.id))
+    throw new HttpError(409, "Ce logement contient des documents : suppression impossible.");
   if (row<{ n: number }>("SELECT COUNT(*) AS n FROM properties")!.n <= 1)
     throw new HttpError(409, "Impossible de supprimer le seul logement.");
   tx(() => {
