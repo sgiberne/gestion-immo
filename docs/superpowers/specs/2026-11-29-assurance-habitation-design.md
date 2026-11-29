@@ -1,16 +1,16 @@
-# Dépense automatique de l'assurance habitation, avec montant divisé par logement
+# Dépense automatique de l'assurance habitation, avec une part par logement
 
 ## Intention
 
-Un avis d'échéance d'assurance habitation ajouté à la main crée sa dépense, comme un avis de taxes foncières. Un même avis peut couvrir deux logements : chaque logement règle par combien diviser le montant.
+Un avis d'échéance d'assurance habitation ajouté à la main crée sa dépense, comme un avis de taxes foncières. Un même avis peut couvrir deux logements : chaque logement règle la part du montant qu'il paie, en pourcentage.
 
 ## Objectifs et limites
 
 - Le type « Assurance habitation » fonctionne comme « Avis de taxes foncières ».
-- Par logement et par type, on peut diviser le montant lu. Par défaut, pas de division.
-- Un changement de division ne touche pas les dépenses déjà créées.
+- Par logement et par type, on peut fixer la part du montant lu, en pourcentage. Par défaut, 100 %.
+- Un changement de part ne touche pas les dépenses déjà créées.
 - Aucune opération ni règle récurrente n'est supprimée.
-- Hors sujet : appels de fonds, documents du syndic, paiement fractionné, répartition en pourcentage.
+- Hors sujet : appels de fonds, documents du syndic, paiement fractionné, contrôle que les parts des logements font 100 %.
 
 ## Approches
 
@@ -18,6 +18,9 @@ Un avis d'échéance d'assurance habitation ajouté à la main crée sa dépense
 - **Question à chaque ajout.** Visible à chaque fois, mais un champ de plus à vérifier.
 - **Dans le type de document, commun à tous les logements.** Simple, mais faux avec deux logements assurés différemment.
 - **Dans le type de document, une valeur par logement. Choix retenu.**
+- Un type par logement : il faudrait reconnaître plusieurs noms, et chaque logement verrait ceux des autres.
+
+Valeur : « diviser par » un entier ne permet pas un partage 70 / 30 ; **un pourcentage est retenu**.
 
 Pour la réalisation : un seul mécanisme pour les deux types, chacun avec ses repères de lecture, plutôt qu'une copie du module des taxes.
 
@@ -42,35 +45,37 @@ Pour la réalisation : un seul mécanisme pour les deux types, chacun avec ses r
 
 Le message de doublon qui invite à supprimer puis rajouter nomme le type concerné.
 
-## Division par logement
+## Part par logement
 
 Dans « Types de documents », sur la page Documents d'un logement :
 
 ```
 Types de documents
-Nom                       Utilisation    Diviser par (Boulevard de tassigny)
-Assurance habitation      1 document     [ 2 ]
-Avis de taxes foncières   3 documents    [   ]
+Nom                       Utilisation    Part pour Boulevard de tassigny
+Assurance habitation      1 document     [ 50 ] %
+Avis de taxes foncières   3 documents    [    ] %
 Assemblées Générales      0 document     —
 ```
 
 - Le champ n'existe que pour les deux types qui créent une dépense. Il reste modifiable bien que leur nom soit verrouillé.
-- Vide = pas de division. Sinon un nombre entier de 2 à 100.
+- Vide = 100 %. Sinon un nombre supérieur à 0 et au plus 100, avec au plus deux décimales (virgule ou point).
 - La valeur vaut pour le logement affiché seulement.
-- Montant de la dépense = montant lu divisé, arrondi au centime. La colonne « Dépense » montre ce montant.
-- La division utilisée est celle en vigueur quand le document est traité. La changer ensuite ne modifie rien d'existant ; supprimer puis rajouter un avis n'efface pas son ancienne opération.
+- Montant de la dépense = montant lu × part, arrondi au centime. La colonne « Dépense » montre ce montant.
+- La part utilisée est celle en vigueur quand le document est traité. La changer ensuite ne modifie rien d'existant ; supprimer puis rajouter un avis n'efface pas son ancienne opération.
+- Un même avis couvrant deux logements s'ajoute dans chacun.
 
 ## Contraintes
 
-- Base existante compatible ; les taxes foncières se comportent comme aujourd'hui tant qu'aucune division n'est saisie.
+- Base existante compatible ; les taxes foncières se comportent comme aujourd'hui tant qu'aucune part n'est saisie.
 - Supprimer un logement efface aussi ses réglages.
 - Tests avec des PDF fictifs : aucun avis réel dans le dépôt. La lecture est contrôlée une fois sur l'avis réel, en lecture seule.
 
 ## Conséquences acceptées
 
-- **Un avis « Assurance habitation » déjà présent au moment de la mise à jour est traité aussitôt, sans division.** Pour l'éviter : le supprimer avant la mise à jour, saisir la division, puis le rajouter. Cela vaut sur le Mac comme sur le Raspberry.
-- Les réglages de division ne sont pas dans l'export JSON, comme les documents.
+- **Un avis « Assurance habitation » déjà présent au moment de la mise à jour est traité aussitôt, à 100 %.** Pour l'éviter : le supprimer avant la mise à jour, saisir la part, puis le rajouter. Cela vaut sur le Mac comme sur le Raspberry.
+- Le total des parts n'est pas vérifié et, avec les arrondis, la somme des dépenses peut différer d'un centime.
+- Les parts ne sont pas dans l'export JSON, comme les documents.
 
 ## Laissé à la réalisation
 
-Découpage des modules, table des réglages, messages d'erreur, mise à jour de README et CLAUDE.md.
+Découpage des modules, table des parts, messages d'erreur, mise à jour de README et CLAUDE.md.
