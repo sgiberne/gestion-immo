@@ -27,8 +27,8 @@ function options(property: Property, properties: Property[], names: string[]): s
 /** Les lignes du tableau : un logement, sa liste. */
 export const syndicRows = (properties: Property[], names: string[]): string =>
   properties.map((p) => `<tr>
-    <td>${escapeHtml(p.name)}</td>
-    <td><select data-syndic="${escapeHtml(p.id)}" aria-label="Syndic de ${escapeHtml(p.name)}">${options(p, properties, names)}</select></td>
+    <td data-label="Logement">${escapeHtml(p.name)}</td>
+    <td data-label="Syndic"><select data-syndic="${escapeHtml(p.id)}" aria-label="Syndic de ${escapeHtml(p.name)}">${options(p, properties, names)}</select></td>
   </tr>`).join("");
 
 /** Carte « Syndics ». `box` doit être neuf à chaque appel : la carte y attache son écouteur. */
@@ -47,7 +47,7 @@ export async function renderSyndics(box: HTMLElement): Promise<void> {
           ? "Les documents du syndic d'un logement sont téléchargés chaque jour. Les syndics se décrivent dans le fichier .env."
           : "Aucun syndic n'est décrit dans le fichier .env."}</p>
         ${syndics.problems.map((p) => `<p class="warning">⚠ ${escapeHtml(p)}</p>`).join("")}
-        <div class="table-scroll"><table>
+        <div class="table-scroll stack"><table>
           <thead><tr><th>Logement</th><th>Syndic</th></tr></thead>
           <tbody>${syndicRows(properties, names)}</tbody>
         </table></div>

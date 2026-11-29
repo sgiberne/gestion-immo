@@ -74,6 +74,7 @@ Deux parties dans un seul package, TypeScript strict :
 
 ### Pièges côté interface
 
+- Les listes deviennent des blocs sur petit écran (`src/styles/lists.css`) : tableau dans un `.stack` (ou `.stack-wide` pour documents et règles) et `data-label` sur chaque case, sinon la valeur n'a plus de nom.
 - Un gestionnaire d'événement `async` se passe à `addEventListener` via `handler(async (ev) => …)` (`src/util.ts`), sinon le lint refuse (`no-misused-promises`) ; il doit gérer lui-même ses erreurs (try/catch + `alert`), car une promesse rejetée ne serait signalée nulle part.
 - Les listeners d'une page doivent être attachés **une seule fois** sur l'élément `box` que le routeur crée à chaque navigation ; redessiner via `innerHTML` sur un sous-élément, pas sur `box`.
 - `attachTooltip` ajoute un `<div>` dans son conteneur : ce conteneur doit être stable (les graphiques sont rendus dans un `*-body` enfant), sinon l'infobulle est détruite au rafraîchissement.

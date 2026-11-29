@@ -57,7 +57,7 @@ export async function renderRecurrences(box: HTMLElement): Promise<void> {
     </section>
     <section class="card">
       <h2>Règles</h2>
-      <div class="table-scroll"><table>
+      <div class="table-scroll stack-wide"><table>
         <thead><tr><th>Libellé</th><th>Catégorie</th><th class="num">Montant</th><th>Rythme</th><th>Période</th><th></th></tr></thead>
         <tbody id="rows"></tbody>
       </table></div>
@@ -71,11 +71,11 @@ export async function renderRecurrences(box: HTMLElement): Promise<void> {
             const ended = r.endDate !== null && r.endDate < now;
             const period = `Depuis le ${frDate(r.startDate)}${r.endDate ? ` jusqu'au ${frDate(r.endDate)}` : ""}`;
             return `<tr>
-              <td>${escapeHtml(r.label)}</td>
-              <td>${escapeHtml(r.category)}</td>
-              <td class="num ${r.kind}">${r.kind === "depense" ? "−" : "+"} ${fmt(r.cents)}</td>
-              <td>${FREQUENCIES[r.frequency]}, le ${r.frequency === "yearly" ? `${two(r.day)}/${two(r.month ?? 1)}` : r.day}</td>
-              <td>${period}${ended ? ' <span class="badge">Terminée</span>' : ""}</td>
+              <td data-label="Libellé">${escapeHtml(r.label)}</td>
+              <td data-label="Catégorie">${escapeHtml(r.category)}</td>
+              <td data-label="Montant" class="num ${r.kind}">${r.kind === "depense" ? "−" : "+"} ${fmt(r.cents)}</td>
+              <td data-label="Rythme">${FREQUENCIES[r.frequency]}, le ${r.frequency === "yearly" ? `${two(r.day)}/${two(r.month ?? 1)}` : r.day}</td>
+              <td data-label="Période">${period}${ended ? ' <span class="badge">Terminée</span>' : ""}</td>
               <td class="num">
                 <button class="ghost" data-act="apply" data-id="${r.id}" title="Crée les opérations manquantes depuis la date de début">Appliquer</button>
                 <button class="ghost" data-act="edit" data-id="${r.id}">Modifier</button>

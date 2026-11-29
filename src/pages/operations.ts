@@ -2,7 +2,8 @@ import { api } from "../api";
 import { parseHash } from "../hash";
 import { current } from "../state";
 import type { Category, Entry } from "../types";
-import { $, escapeHtml, fmt, frDate, handler, today } from "../util";
+import { $, escapeHtml, handler, today } from "../util";
+import { operationRow } from "./operationRow";
 
 export async function renderOperations(box: HTMLElement): Promise<void> {
   const property = current();
@@ -49,7 +50,7 @@ export async function renderOperations(box: HTMLElement): Promise<void> {
       <h2>Historique</h2>
       ${focusId && !focused ? `<p class="error">Opération introuvable dans ce logement (autre logement sélectionné, ou opération supprimée).</p>` : ""}
       <div class="pager" id="pager"></div>
-      <div class="table-scroll"><table>
+      <div class="table-scroll stack"><table>
         <thead><tr><th>Date</th><th>Catégorie</th><th>Libellé</th><th class="num">Montant</th><th></th></tr></thead>
         <tbody id="rows"></tbody>
       </table></div>
@@ -80,18 +81,7 @@ export async function renderOperations(box: HTMLElement): Promise<void> {
     drawPager();
     const shown = entries.filter((e) => e.date.startsWith(year));
     $(box, "#rows").innerHTML = shown.length
-      ? shown
-          .map((e) => `<tr ${e.id === focusId ? 'class="focus"' : ""}>
-              <td>${frDate(e.date)}</td>
-              <td>${escapeHtml(e.category)}</td>
-              <td>${escapeHtml(e.label)}${e.recurrenceId ? ' <span class="badge" title="Opération créée par une règle récurrente">↻</span>' : ""}</td>
-              <td class="num ${e.kind}">${e.kind === "depense" ? "−" : "+"} ${fmt(e.cents)}</td>
-              <td class="num">
-                <button class="ghost" data-act="edit" data-id="${e.id}">Modifier</button>
-                <button class="ghost danger" data-act="delete" data-id="${e.id}" title="Supprimer">✕</button>
-              </td>
-            </tr>`)
-          .join("")
+      ? shown.map((e) => operationRow(e, { focused: e.id === focusId })).join("")
       : `<tr><td colspan="5" class="empty">Aucune opération saisie.</td></tr>`;
   };
   drawRows();

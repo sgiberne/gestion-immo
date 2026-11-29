@@ -51,20 +51,21 @@ export async function renderNameManager(box: HTMLElement, o: ManagerOptions): Pr
 
   const disabled = (reason?: string): string => (reason ? `disabled title="${escapeHtml(reason)}"` : "");
 
-  const extra = (id: string): string => (o.column ? `<td>${o.column.cell(id)}</td>` : "");
+  const extra = (id: string): string =>
+    (o.column ? `<td data-label="${escapeHtml(o.column.title)}">${o.column.cell(id)}</td>` : "");
 
   const rowHtml = (it: Item): string =>
     editing === it.id
       ? `<tr>
-          <td><input class="edit" maxlength="80" value="${escapeHtml(it.name)}" /></td>
-          <td>${escapeHtml(it.info)}</td>
+          <td data-label="Nom"><input class="edit" aria-label="Nom" maxlength="80" value="${escapeHtml(it.name)}" /></td>
+          <td data-label="Utilisation">${escapeHtml(it.info)}</td>
           ${extra(it.id)}
           <td class="num"><button data-act="save" data-id="${it.id}">Enregistrer</button>
             <button class="ghost" data-act="cancel">Annuler</button></td>
         </tr>`
       : `<tr>
-          <td>${escapeHtml(it.name)}</td>
-          <td>${escapeHtml(it.info)}</td>
+          <td data-label="Nom">${escapeHtml(it.name)}</td>
+          <td data-label="Utilisation">${escapeHtml(it.info)}</td>
           ${extra(it.id)}
           <td class="num">
             <button class="ghost" data-act="edit" data-id="${it.id}" ${disabled(it.locked)}>Modifier</button>
@@ -83,7 +84,7 @@ export async function renderNameManager(box: HTMLElement, o: ManagerOptions): Pr
         </form>
       </section>
       <section class="card">
-        <div class="table-scroll"><table>
+        <div class="table-scroll stack"><table>
           <thead><tr><th>Nom</th><th>Utilisation</th>${o.column ? `<th>${escapeHtml(o.column.title)}</th>` : ""}<th></th></tr></thead>
           <tbody>${items.map(rowHtml).join("")}</tbody>
         </table></div>

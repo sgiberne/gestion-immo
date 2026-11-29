@@ -13,6 +13,43 @@ tr.focus td { background: #fef3c7; }
 .pager { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 .pager .muted { margin: 0 0 0 auto; }
 
+td[data-label="Date"], td[data-label="Date doc."], td[data-label="Ajouté le"] { white-space: nowrap; }
+/* un texte long sans espace se coupe au lieu d'élargir le tableau */
+td[data-label="Libellé"], td[data-label="Nom"], td[data-label="Catégorie"] { overflow-wrap: anywhere; }
+
+/* Listes en blocs : quand les colonnes ne tiennent pas dans la carte, chaque ligne devient un petit bloc dont
+   les cases sont nommées par leur data-label. `.stack-wide` : documents et règles, plus larges. */
+.stack { container: stack / inline-size; }
+.stack-wide { container: stack-wide / inline-size; }
+@container stack (max-width: 640px) {
+  .stack table, .stack tbody, .stack tr, .stack td { display: block; }
+  .stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .stack tr { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .stack tr.focus { padding-inline: 8px; background: #fef3c7; }
+  .stack td { display: flex; justify-content: flex-end; align-items: center; gap: 6px; padding: 3px 0; border: 0; text-align: right; white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+  .stack td[data-label]::before { content: attr(data-label); flex-shrink: 0; margin-right: auto; padding-right: 6px; min-width: 0; max-width: 55%; color: var(--muted); font-size: .8rem; font-weight: 600; text-align: left; }
+  .stack td:not([data-label]) { flex-wrap: wrap; }
+  .stack td:empty, .stack td.num:not([data-label]):not(:has(button)) { display: none; }
+  .stack td.empty { justify-content: center; }
+  :where(.stack td > *) { min-width: 0; }
+  .stack td .badge { flex: none; }
+  .stack td input.edit, .stack td select { flex: 1; width: 100%; max-width: 100%; }
+}
+@container stack-wide (max-width: 900px) {
+  .stack-wide table, .stack-wide tbody, .stack-wide tr, .stack-wide td { display: block; }
+  .stack-wide thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .stack-wide tr { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .stack-wide tr.focus { padding-inline: 8px; background: #fef3c7; }
+  .stack-wide td { display: flex; justify-content: flex-end; align-items: center; gap: 6px; padding: 3px 0; border: 0; text-align: right; white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+  .stack-wide td[data-label]::before { content: attr(data-label); flex-shrink: 0; margin-right: auto; padding-right: 6px; min-width: 0; max-width: 55%; color: var(--muted); font-size: .8rem; font-weight: 600; text-align: left; }
+  .stack-wide td:not([data-label]) { flex-wrap: wrap; }
+  .stack-wide td:empty, .stack-wide td.num:not([data-label]):not(:has(button)) { display: none; }
+  .stack-wide td.empty { justify-content: center; }
+  :where(.stack-wide td > *) { min-width: 0; }
+  .stack-wide td .badge { flex: none; }
+  .stack-wide td input.edit, .stack-wide td select { flex: 1; width: 100%; max-width: 100%; }
+}
+
 /* Case à cocher dans une zone tactile */
 .check { display: inline-flex; flex-direction: row; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; cursor: pointer; }
 .check:has(input:disabled) { cursor: not-allowed; }

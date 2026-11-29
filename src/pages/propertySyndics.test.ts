@@ -31,6 +31,12 @@ describe("choix du syndic sur la page Logements", () => {
     expect(needsConfirm("syndic a", NAMES)).toBe(true);
   });
 
+  it("nomme chaque case, pour l'affichage en blocs", () => {
+    const html = syndicRows([property("a", "A", null)], NAMES);
+    expect(html).toContain('<td data-label="Logement">A</td>');
+    expect(html).toContain('<td data-label="Syndic">');
+  });
+
   it("échappe les noms", () => {
     const html = syndicRows([property("a", "<b>", null)], ['A "&" <i>']);
     expect(html).not.toContain("<b>");

@@ -46,7 +46,7 @@ export async function renderDocuments(box: HTMLElement): Promise<void> {
     <div id="types" hidden></div>
     <section class="card">
       <div class="pager" id="pager"></div>
-      <div class="table-scroll"><table>
+      <div class="table-scroll stack-wide"><table>
         <thead><tr><th>Date doc.</th><th>Type</th><th>Nom</th><th>Source</th><th>Ajouté le</th>
           <th>Local</th><th>2ᵉ</th><th>Dépense</th><th>Imprimé</th><th></th></tr></thead>
         <tbody id="rows"></tbody>
