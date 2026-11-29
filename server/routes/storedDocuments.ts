@@ -14,6 +14,7 @@ import { requireProperty } from "../repository";
 import { isPresent } from "../storage";
 import { backupPath, localPath } from "../storagePaths";
 import { syndicPropertyId } from "../syndicDownload";
+import { isTaxNoticeType, TAX_NOTICE_REASON, TAX_NOTICE_TYPE } from "../taxNotice";
 import { cleanId, cleanName, HttpError, isDate } from "../validation";
 
 export const storedDocumentsRouter = Router();
@@ -39,9 +40,12 @@ function view(d: StoredDocument, keyOk: boolean) {
 storedDocumentsRouter.get("/properties/:pid/documents", (req, res) => {
   requireProperty(req.params.pid);
   const secondStorage = keyState();
+  const types = listTypes().map((t) => t.name);
   res.json({
     documents: listDocuments(req.params.pid).map((d) => view(d, secondStorage === "ok")),
-    types: listTypes().map((t) => t.name),
+    types,
+    // le nom tel qu'écrit dans la base ; ce type existe toujours
+    lockedType: { name: types.find(isTaxNoticeType) ?? TAX_NOTICE_TYPE, reason: TAX_NOTICE_REASON },
     secondStorage,
     syndicPropertyId: syndicPropertyId(),
     syndicConfigured: isExternalConfigured(),
@@ -114,11 +118,19 @@ storedDocumentsRouter.put("/documents/syndic-property", (req, res) => {
   res.status(204).end();
 });
 
+function assertUnlockedTypeChange(from: string, to: string): void {
+  if (isTaxNoticeType(from)) throw new HttpError(409, "Le type d'un avis de taxes foncières ne peut pas être changé.");
+  if (isTaxNoticeType(to))
+    throw new HttpError(409, `Le type « ${TAX_NOTICE_TYPE} » se choisit uniquement à l'ajout d'un document.`);
+}
+
 storedDocumentsRouter.put("/documents/:id", (req, res) => {
   const doc = requireDocument(req.params.id);
   const type = (req.body as { type?: unknown } | undefined)?.type;
   if (typeof type !== "string" || !listTypes().some((t) => t.name === type)) throw new HttpError(400, "Type de document inconnu.");
   if (type !== doc.type) {
+    // seuls les documents ajoutés à la main sont verrouillés : ceux du syndic ne sont jamais des avis à traiter
+    if (doc.source === "manuel") assertUnlockedTypeChange(doc.type, type);
     moveToType([doc], type);
     snapshotDatabase(secondStorageDir);
   }

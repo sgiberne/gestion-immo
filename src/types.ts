@@ -36,10 +36,12 @@ export interface DocumentRow {
 export interface DocumentList {
   documents: DocumentRow[];
   types: string[];
+  /** Type qu'on ne peut ni donner ni retirer à un document, et pourquoi. */
+  lockedType: { name: string; reason: string };
   secondStorage: "ok" | "non-configure" | "absent" | "autre-base";
   syndicPropertyId: string | null;
   syndicConfigured: boolean;
   lastCheckError: string | null;
 }
 export interface SyncReport { downloaded: number; restored: number; copied: number; expenses: number; errors: string[] }
-export interface DocumentType { id: string; name: string; documentCount: number }
+export interface DocumentType { id: string; name: string; documentCount: number; locked: string | null }

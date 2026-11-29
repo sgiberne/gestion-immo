@@ -5,6 +5,7 @@ export interface Item {
   name: string;
   info: string;
   blocked?: string; // raison pour laquelle la suppression est impossible
+  locked?: string; // raison pour laquelle ni modification ni suppression ne sont possibles
 }
 
 export interface ManagerOptions {
@@ -13,6 +14,7 @@ export interface ManagerOptions {
   placeholder: string;
   addLabel: string;
   confirmDelete: string;
+  footer?(): string; // texte sous le tableau, relu à chaque affichage
   load(): Promise<Item[]>;
   add(name: string): Promise<void>;
   rename(id: string, name: string): Promise<void>;
@@ -24,6 +26,8 @@ export interface ManagerOptions {
 export async function renderNameManager(box: HTMLElement, o: ManagerOptions): Promise<void> {
   let items = await o.load();
   let editing: string | null = null;
+
+  const disabled = (reason?: string): string => (reason ? `disabled title="${escapeHtml(reason)}"` : "");
 
   const rowHtml = (it: Item): string =>
     editing === it.id
@@ -37,9 +41,8 @@ export async function renderNameManager(box: HTMLElement, o: ManagerOptions): Pr
           <td>${escapeHtml(it.name)}</td>
           <td>${escapeHtml(it.info)}</td>
           <td class="num">
-            <button class="ghost" data-act="edit" data-id="${it.id}">Modifier</button>
-            <button class="ghost danger" data-act="delete" data-id="${it.id}"
-              ${it.blocked ? `disabled title="${escapeHtml(it.blocked)}"` : ""}>Supprimer</button>
+            <button class="ghost" data-act="edit" data-id="${it.id}" ${disabled(it.locked)}>Modifier</button>
+            <button class="ghost danger" data-act="delete" data-id="${it.id}" ${disabled(it.locked ?? it.blocked)}>Supprimer</button>
           </td>
         </tr>`;
 
@@ -58,6 +61,7 @@ export async function renderNameManager(box: HTMLElement, o: ManagerOptions): Pr
           <thead><tr><th>Nom</th><th>Utilisation</th><th></th></tr></thead>
           <tbody>${items.map(rowHtml).join("")}</tbody>
         </table>
+        ${o.footer ? `<p class="muted">${escapeHtml(o.footer())}</p>` : ""}
       </section>`;
     if (editing) $<HTMLInputElement>(box, ".edit").focus();
   };

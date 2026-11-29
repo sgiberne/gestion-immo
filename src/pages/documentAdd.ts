@@ -17,22 +17,34 @@ async function send(propertyId: string, file: File, fields: Record<string, strin
 export const typeOptions = (types: string[], selected: string): string =>
   types.map((t) => `<option value="${escapeHtml(t)}" ${t === selected ? "selected" : ""}>${escapeHtml(t)}</option>`).join("");
 
+/** Type présélectionné : jamais `locked`, qui ne pourrait plus être changé ensuite. */
+const defaultType = (types: string[], locked?: string): string => types.find((t) => t !== locked) ?? "";
+
 /** Si le type choisi (`previous`) n'existe plus, on le redemande : ne jamais en prendre un autre en silence. */
-export function addFormOptions(types: string[], previous: string | null): string {
+export function addFormOptions(types: string[], previous: string | null, locked?: string): string {
   // null : premier remplissage. "" : la liste est déjà sur « à choisir ».
   const gone = previous !== null && !types.includes(previous);
-  return (gone ? '<option value="" selected disabled>— à choisir —</option>' : "") + typeOptions(types, previous ?? "");
+  // sans autre type que le verrouillé, le choix vide est le défaut auquel le formulaire revient
+  const noDefault = !defaultType(types, locked);
+  const selected = gone || (previous === null && noDefault);
+  const empty = gone || noDefault ? `<option value="" ${selected ? "selected " : ""}disabled>— à choisir —</option>` : "";
+  return empty + typeOptions(types, previous ?? defaultType(types, locked));
 }
 
 /** Met à jour la liste des types du formulaire sans effacer la saisie en cours. */
-export function setTypeOptions(box: HTMLElement, types: string[]): void {
+export function setTypeOptions(box: HTMLElement, types: string[], locked: string): void {
   const select = $<HTMLSelectElement>(box, "#add-type");
-  select.innerHTML = addFormOptions(types, select.options.length ? select.value : null);
+  select.innerHTML = addFormOptions(types, select.options.length ? select.value : null, locked);
+  // « Annuler » et l'envoi réinitialisent le formulaire : il doit revenir au défaut, pas au type verrouillé
+  const value = select.value;
+  const fallback = defaultType(types, locked);
+  for (const option of select.options) option.defaultSelected = option.value === fallback;
+  select.value = value;
 }
 
 /** `box` ne doit être rempli qu'une fois par page ; `onAdded` reçoit la date du document et l'état de la 2ᵉ copie. */
 export function renderAddForm(
-  box: HTMLElement, propertyId: string, types: DocumentList["types"], onAdded: (docDate: string, backedUp: boolean) => Promise<void>,
+  box: HTMLElement, propertyId: string, { types, lockedType }: DocumentList, onAdded: (docDate: string, backedUp: boolean) => Promise<void>,
 ): void {
   box.innerHTML = `
     <h2>Ajouter un document</h2>
@@ -48,7 +60,7 @@ export function renderAddForm(
         <button type="button" class="ghost" id="add-cancel">Annuler</button>
       </div>
     </form>`;
-  setTypeOptions(box, types);
+  setTypeOptions(box, types, lockedType.name);
   const form = $<HTMLFormElement>(box, "#add-form");
   const fileInput = $<HTMLInputElement>(box, "#add-file");
   const nameInput = $<HTMLInputElement>(box, "#add-name");

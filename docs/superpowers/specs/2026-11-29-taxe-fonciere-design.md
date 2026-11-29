@@ -25,7 +25,7 @@ La page d'accueil montre en plus l'évolution des montants d'une année à l'aut
 
 ## Comportement
 
-**Documents concernés** : source manuelle, type exactement « Avis de taxes foncières », pas encore traités (`expense_status` vide).
+**Documents concernés** : source manuelle, type « Avis de taxes foncières » (casse ignorée, un type écrit autrement n'est pas renommé), pas encore traités (`expense_status` vide).
 
 **Lecture du PDF** :
 - montant : premier montant suivi de « € » après « Somme à payer ». Dans l'avis réel, il est trois lignes plus bas, des textes d'une autre colonne entre les deux ;
@@ -45,6 +45,7 @@ La page d'accueil montre en plus l'évolution des montants d'une année à l'aut
 - le type d'un document « Avis de taxes foncières » ne peut pas être changé : sur la page Documents, un texte remplace la liste déroulante, avec la même explication au survol et sous la liste des types ;
 - aucun autre document ne peut passer à ce type : il n'est proposé qu'à l'ajout. Sinon un clic par erreur serait sans retour ;
 - le serveur refuse les deux cas ;
+- ce verrou ne concerne que les documents ajoutés à la main : ceux du syndic ne sont jamais traités et ne peuvent pas être supprimés, un verrou serait sans issue ;
 - les autres types restent modifiables comme aujourd'hui.
 
 Un avis ajouté par erreur se corrige en le supprimant puis en rajoutant le fichier. Sa dépense reste dans les opérations.

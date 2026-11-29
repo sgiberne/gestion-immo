@@ -106,6 +106,33 @@ export function seedLegacyDb(dir: string): void {
   db.close();
 }
 
+// --- Base avec des documents ----------------------------------------------------------------------------
+
+export interface SeedDocument { id: string; name: string; type: string; source: "syndic" | "manuel"; date: string }
+
+/** Base d'un logement « a » (« A ») ayant ces documents (sans fichiers) et, au besoin, déjà ces noms de types. */
+export function seedDocuments(documents: SeedDocument[], typeNames: string[] = []) {
+  return (dir: string): void => {
+    const db = new DatabaseSync(path.join(dir, "immo.db"));
+    db.exec(`
+      CREATE TABLE properties (id TEXT PRIMARY KEY, name TEXT NOT NULL);
+      INSERT INTO properties VALUES ('a', 'A');
+      CREATE TABLE document_types (id TEXT PRIMARY KEY, name TEXT NOT NULL, syndic_folder TEXT UNIQUE);
+      CREATE TABLE documents (id TEXT PRIMARY KEY, property_id TEXT NOT NULL, name TEXT NOT NULL, type TEXT NOT NULL,
+        source TEXT NOT NULL, doc_date TEXT NOT NULL, added_date TEXT NOT NULL, rel_path TEXT NOT NULL, size INTEGER NOT NULL,
+        external_id TEXT UNIQUE, expense_status TEXT, expense_entry_id TEXT, expense_cents INTEGER, expense_error TEXT,
+        seen INTEGER NOT NULL DEFAULT 1);
+    `);
+    const addType = db.prepare("INSERT INTO document_types (id, name) VALUES (?, ?)");
+    typeNames.forEach((name, i) => addType.run(`t${i}`, name));
+    const add = db.prepare(`INSERT INTO documents (id, property_id, name, type, source, doc_date, added_date, rel_path, size)
+      VALUES (?, 'a', ?, ?, ?, ?, '2026-01-01', ?, 3)`);
+    for (const d of documents)
+      add.run(d.id, d.name, d.type, d.source, d.date, `A/${d.date.slice(0, 4)}/${d.type}/${d.name}.pdf`);
+    db.close();
+  };
+}
+
 // --- PDF ------------------------------------------------------------------------------------------------
 
 /** PDF minimal d'une page, une ligne de texte par élément (caractères ASCII uniquement). */

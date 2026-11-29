@@ -5,7 +5,8 @@ import { operationLink } from "../hash";
 import { current, state } from "../state";
 import type { DocumentList, DocumentRow, SyncReport } from "../types";
 import { $, escapeHtml, fmt, frDate, handler, today } from "../util";
-import { renderAddForm, setTypeOptions, typeOptions } from "./documentAdd";
+import { renderAddForm, setTypeOptions } from "./documentAdd";
+import { typeCell } from "./documentTypeCell";
 import { renderTypes } from "./documentTypes";
 
 const STORAGE_WARNINGS: Record<DocumentList["secondStorage"], string> = {
@@ -30,10 +31,10 @@ function expenseCell(expense: DocumentRow["expense"]): string {
   return `<span class="error">⚠ ${escapeHtml(expense.error ?? "échec")}</span>`;
 }
 
-function rowHtml(d: DocumentRow, types: string[], pending?: string): string {
+function rowHtml(d: DocumentRow, { types, lockedType }: DocumentList, pending?: string): string {
   return `<tr>
     <td>${frOrDash(d.docDate)}</td>
-    <td><select data-type="${escapeHtml(d.id)}" aria-label="Type" ${pending ? "disabled" : ""}>${typeOptions(types, pending ?? d.type)}</select></td>
+    <td>${typeCell(d, types, lockedType, pending)}</td>
     <td><a href="/api/documents/${encodeURIComponent(d.id)}/file" target="_blank" rel="noopener">${escapeHtml(d.name)}</a></td>
     <td>${d.source}</td>
     <td>${frDate(d.addedDate)}</td>
@@ -122,7 +123,7 @@ export async function renderDocuments(box: HTMLElement): Promise<void> {
          <span class="muted">${shown.length} document(s)</span>`
       : "";
     $(box, "#rows").innerHTML = shown.length
-      ? shown.map((d) => rowHtml(d, data.types, applying.get(d.id))).join("")
+      ? shown.map((d) => rowHtml(d, data, applying.get(d.id))).join("")
       : `<tr><td colspan="9" class="empty">Aucun document.</td></tr>`;
   };
 
@@ -133,7 +134,7 @@ export async function renderDocuments(box: HTMLElement): Promise<void> {
   const reload = async (): Promise<void> => {
     data = await api<DocumentList>(url);
     draw();
-    setTypeOptions($(box, "#add"), data.types);
+    setTypeOptions($(box, "#add"), data.types, data.lockedType.name);
   };
   /** La page ouverte vaut « vu » : la pastille du menu et le pied de page se mettent à jour. */
   const markSeen = async (): Promise<void> => {
@@ -156,7 +157,7 @@ export async function renderDocuments(box: HTMLElement): Promise<void> {
 
   draw();
   void markSeen();
-  renderAddForm($(box, "#add"), property.id, data.types, async (docDate, backedUp) => {
+  renderAddForm($(box, "#add"), property.id, data, async (docDate, backedUp) => {
     $(box, "#report").innerHTML = `<p>Document ajouté${backedUp ? "." : " — 2ᵉ sauvegarde en attente."}</p>`;
     wanted = docDate.slice(0, 4);
     await reload();

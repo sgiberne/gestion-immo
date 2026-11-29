@@ -26,7 +26,7 @@
 2. Avis illisible : le document est ajouté quand même, sans dépense (tâche 2).
 3. Montant à cinq chiffres ou sur la même ligne que « Somme à payer » : lu en entier (tâche 2).
 4. Même fichier pour un autre logement : accepté ; fichier de même taille mais différent : accepté (tâche 2).
-5. Base où le type est écrit avec une autre casse : un seul type après démarrage, ses documents le suivent (tâche 1).
+5. Base où le type est écrit avec une autre casse : reconnu tel quel, un seul type (tâches 1 et 2).
 
 Non testé, à garder à la relecture : un avis supprimé pendant son analyse ne doit ni planter ni créer de dépense (garde dans `recordExpense` et dans la boucle).
 
@@ -43,7 +43,8 @@ Non testé, à garder à la relecture : un avis supprimé pendant son analyse ne
 - `server/taxNotice.ts` : `TAX_NOTICE_TYPE`, `TAX_CATEGORY`, `TAX_NOTICE_REASON` (le texte ci-dessus).
 - `GET /api/document-types` : chaque type gagne `locked: string | null` (la raison).
 - `GET /api/properties/:pid/documents` : champ `lockedType: { name: string; reason: string }`.
-- `typeCell(d: { id: string; type: string }, types: string[], lockedType: DocumentList["lockedType"], pending?: string): string`
+- `isTaxNoticeType(name: string): boolean` (`server/taxNotice.ts`, casse ignorée).
+- `typeCell(d: { id: string; type: string; source: "syndic" | "manuel" }, types: string[], lockedType: DocumentList["lockedType"], pending?: string): string`
 
 - [ ] **Step 1: Tests qui échouent**
 
@@ -86,7 +87,7 @@ expect(typeCell({ id: "d", type: types[0] }, types, locked, types[0])).toContain
 - [ ] **Step 2:** `npx vitest run server/api.taxNotices.test.ts src/pages/documentTypeCell.test.ts` → échec.
 
 - [ ] **Step 3: Serveur**
-  - `schema.ts` : à la fin de la transaction de `createDocumentTypes`, garantir le type. S'il existe sous un nom de même `folderKey` mais écrit autrement, renommer le type **et** le champ `type` de ses documents (aucun fichier déplacé) ; s'il manque, l'insérer avec `syndic_folder` nul.
+  - `schema.ts` : à la fin de la transaction de `createDocumentTypes`, garantir le type. S'il existe sous un nom de même `folderKey`, ne rien changer ; s'il manque, l'insérer avec `syndic_folder` nul.
   - `routes/documentTypes.ts` : `PUT` et `DELETE` sur ce type → `HttpError(409, TAX_NOTICE_REASON)` ; `GET` ajoute `locked`.
   - `routes/storedDocuments.ts` : dans `PUT /documents/:id`, seulement si `type !== doc.type`, refuser avec les deux messages du test ; `GET` ajoute `lockedType`.
 
@@ -162,7 +163,7 @@ Données : `const body = pdfWithLines(notice("1 094,00 €"))` ; `other = pdfWit
   - `recordExpense` relit le document **dans** la transaction et ne fait rien s'il a disparu ou a déjà un `expenseStatus` ;
   - la boucle et `recordFailure` ignorent un document disparu ou déjà traité.
 
-- [ ] **Step 7: Avis** — `taxNoticeExpenses.ts` : documents `source === "manuel"`, `type === TAX_NOTICE_TYPE`, sans `expenseStatus`. Appeler `recordExpense` avec `shared: true` ; les appels de fonds gardent leur règle (dépense non référencée).
+- [ ] **Step 7: Avis** — `taxNoticeExpenses.ts` : documents `source === "manuel"`, `isTaxNoticeType(type)`, sans `expenseStatus`. Appeler `recordExpense` avec `shared: true` ; les appels de fonds gardent leur règle (dépense non référencée).
 
 - [ ] **Step 8: Doublons et déclenchements**
   - `findSameContent` : parmi les documents du logement de même `size`, celui dont le fichier (local, sinon sur la clé si `keyState()` vaut `ok`) a les mêmes octets. `POST` l'appelle avant `storeDocument` : `HttpError(409, "Ce document est déjà présent : « <nom> ».")`. Le formulaire affiche déjà le message d'erreur.

@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { exec, row, rows, run, tx } from "./db";
 import { DOCUMENT_TYPES, folderKey } from "./documentPaths";
 import { createProperty, findOrCreateCategory } from "./repository";
+import { isTaxNoticeType, TAX_NOTICE_TYPE } from "./taxNotice";
 import type { Kind } from "./validation";
 
 const hasColumn = (table: string, column: string): boolean =>
@@ -119,7 +120,14 @@ function createDocumentTypes(): void {
       if (same) run("UPDATE documents SET type = ? WHERE type = ?", same.name, m.type);
       else run(add, randomUUID(), m.type, m.fromSyndic ? m.type : null);
     }
+    ensureTaxNoticeType();
   });
+}
+
+/** Le type des avis de taxes foncières existe toujours. */
+function ensureTaxNoticeType(): void {
+  if (rows<{ name: string }>("SELECT name FROM document_types").some((t) => isTaxNoticeType(t.name))) return;
+  run("INSERT INTO document_types (id, name) VALUES (?, ?)", randomUUID(), TAX_NOTICE_TYPE);
 }
 
 /** Rattache les opérations de l'ancienne table à un logement « Mon logement » et recrée leurs catégories. */
