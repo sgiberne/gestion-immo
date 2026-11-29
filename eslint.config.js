@@ -37,6 +37,7 @@ export default defineConfig(
       eqeqeq: ["error", "always"],
       "no-var": "error",
       "prefer-const": "error",
+      'max-lines': ['error', { max: 300, skipBlankLines: true, skipComments: true }],
     },
   },
 );
