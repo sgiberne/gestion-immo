@@ -11,7 +11,7 @@ Application personnelle de suivi du coût de logements : dépenses et rentrées,
 - Graphiques (histogramme et camemberts) sur la page d'accueil, et évolution d'une catégorie année par année.
 - Export et import JSON (import en fusion, sans suppression).
 - Sauvegarde quotidienne automatique de la base (au démarrage et tant que le serveur tourne).
-- Documents de chaque logement (PDF) : liste par année, case « Imprimé » à cocher à la main, ajout manuel, téléchargement quotidien depuis le site du syndic, types à votre main (renommer un type déplace les fichiers).
+- Documents de chaque logement (PDF) : liste par année, case « Imprimé » à cocher à la main, ajout manuel, téléchargement quotidien depuis le site du syndic de chaque logement, types à votre main (renommer un type déplace les fichiers).
 - Double sauvegarde : documents et base sont copiés sur un second stockage (clé USB), avec alerte s'il manque.
 - Les appels de fonds du syndic créent automatiquement leur dépense.
 - Un « Avis de taxes foncières » ajouté à la main crée sa dépense (« Somme à payer », à la date limite de paiement), un document « Assurance habitation » aussi (« Montant à payer », à la date « avant le »). Une règle récurrente existante (taxe foncière ou assurance) n'est pas touchée : supprimez-la sur la page des opérations récurrentes pour éviter les doublons. Ces deux types ne peuvent être ni renommés ni supprimés.
@@ -32,6 +32,27 @@ npm start
 L'application est alors disponible sur http://localhost:3000.
 
 Les données sont stockées dans un seul fichier, `data/immo.db`, qui n'est pas versionné. Une copie quotidienne est faite dans `data/backups/` (30 conservées). Les documents sont dans `data/documents/`. Variables d'environnement : `PORT` (défaut 3000), `DATA_DIR` (défaut `./data`), `DOCUMENTS_DIR` (défaut `<DATA_DIR>/documents`) et `SECOND_STORAGE_DIR` (second stockage, vide par défaut) ; modèle : `.env.example`.
+
+## Syndics
+
+Chaque logement peut avoir son syndic, et en changer.
+
+1. Décrire chaque syndic dans le `.env`, un bloc numéroté chacun (modèle : `.env.example`), puis relancer le serveur :
+   ```
+   SYNDIC_1_NAME=Syndic A
+   SYNDIC_1_TYPE=crypto
+   SYNDIC_1_URL=https://syndic-a.example
+   SYNDIC_1_USER=…
+   SYNDIC_1_PASSWORD=…
+   ```
+   Types de sites reconnus : `crypto` et `orchestra`.
+2. Sur la page **Logements**, choisir le syndic de chaque logement. Un syndic ne sert qu'à un logement.
+
+Au changement de syndic, les anciens documents et leurs dépenses restent, et le nouveau ajoute les siens. Synchroniser **avant** de changer : l'ancien site n'est ensuite plus contacté. Limite : des archives de l'ancien republiées par le nouveau apparaissent en double, et un ancien appel de fonds republié crée une seconde dépense. Un document de syndic ne peut pas être supprimé : vérifier le logement avant de synchroniser. Renommer un bloc oblige à rechoisir le syndic du logement (rien n'est retéléchargé) ; changer l'adresse d'un site fait retélécharger ses documents.
+
+### Mise à jour depuis un syndic unique
+
+Les variables `SYNDIC_SITE_*` ne sont plus lues : les renommer en bloc `SYNDIC_1_*` avec `SYNDIC_1_TYPE=crypto`, sur le Mac comme sur le Raspberry. À la première synchronisation réussie, le logement du compte et ses documents sont repris, sans retéléchargement.
 
 ## Installation sur un Raspberry Pi
 
@@ -71,7 +92,7 @@ Les chemins ci-dessous sont ceux par défaut : avec un `DATA_DIR` personnalisé,
 1. Préparer une nouvelle carte et réinstaller (section « Installation sur un Raspberry Pi »). Le Raspberry réinstallé a une nouvelle clé SSH : sur le Mac, lancer d'abord `ssh-keygen -R immo.local` (avec votre nom d'hôte).
 2. Monter la clé (étapes 1 à 3 de « Clé USB de sauvegarde » ; **ne pas recréer le témoin**).
 3. `systemctl --user stop gestion-immo && rm -f ~/gestion-immo/data/immo.db-journal`
-4. Recréer `~/gestion-immo/.env` : il n'est **pas** sauvegardé (identifiants du syndic à ressaisir, `SECOND_STORAGE_DIR`, et `DATA_DIR`/`DOCUMENTS_DIR` si vous les utilisiez).
+4. Recréer `~/gestion-immo/.env` : il n'est **pas** sauvegardé (blocs `SYNDIC_*` à ressaisir, `SECOND_STORAGE_DIR`, et `DATA_DIR`/`DOCUMENTS_DIR` si vous les utilisiez).
 5. `ls /media/cle/gestion-immo/base/` puis copier la plus récente : `cp /media/cle/gestion-immo/base/immo-AAAA-MM-JJ.db ~/gestion-immo/data/immo.db`
 6. `systemctl --user start gestion-immo` : les documents reviennent de la clé à la première synchronisation.
 
@@ -98,8 +119,8 @@ scp data/immo-copie.db utilisateur@immo.local:gestion-immo/data/immo.db
 rm data/immo-copie.db
 # Les documents (avec un DOCUMENTS_DIR, adapter les deux chemins) :
 test -d data/documents && ssh utilisateur@immo.local 'mkdir -p gestion-immo/data/documents' && scp -r data/documents/. utilisateur@immo.local:gestion-immo/data/documents/
-# Seulement pour le site du syndic (ne pas copier tout le .env du Mac) :
-grep '^SYNDIC_SITE_' .env | ssh utilisateur@immo.local 'umask 077; { echo; cat; } >> gestion-immo/.env'
+# Seulement les syndics (ne pas copier tout le .env du Mac) :
+grep -E '^SYNDIC_[0-9]+_' .env | ssh utilisateur@immo.local 'umask 077; { echo; cat; } >> gestion-immo/.env'
 ssh utilisateur@immo.local 'systemctl --user start gestion-immo'
 ```
 

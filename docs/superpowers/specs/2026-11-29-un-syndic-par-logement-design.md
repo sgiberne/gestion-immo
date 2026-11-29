@@ -104,9 +104,11 @@ clé, base) ne change pas.
 ## Reprise de l'existant
 
 Les documents déjà en base viennent du syndic actuel, de type `crypto`.
-- Au démarrage, tant qu'il reste des documents de syndic sans origine, ils prennent celle du **premier bloc valide de
-  type `crypto`** (plus petit numéro), et le logement associé aujourd'hui (`syndic_property`) reçoit ce syndic. Sans un
-  tel bloc, rien n'est modifié et la reprise attend.
+- À chaque synchronisation (dont celle du démarrage), tant qu'il reste des documents de syndic sans origine, les blocs
+  valides de type `crypto` sont essayés par numéro : le premier **qui se connecte et propose la plupart des documents
+  déjà reçus** leur donne son origine, et le logement associé aujourd'hui (`syndic_property`) reçoit ce syndic. Sinon
+  rien n'est modifié, la reprise attend, et ces documents ne sont pas retéléchargés. *(Changé à la réalisation : reprendre
+  sans vérifier aurait dupliqué documents et dépenses en cas d'adresse mal écrite.)*
 - Elle reprend aussi l'état « déjà relevé » : ni retéléchargement, ni documents signalés « nouveaux » à tort, ni
   dépense recréée.
 - Elle n'a lieu qu'une fois : un syndic retiré ensuite d'un logement ne lui est pas réattribué.
