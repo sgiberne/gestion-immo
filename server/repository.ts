@@ -46,13 +46,3 @@ export function upsertEntry(
     e.id, propertyId, categoryId, e.kind, e.date, e.label, e.cents, recurrenceId,
   );
 }
-
-/** Nombre d'opérations de même catégorie, type, date et montant, quel que soit leur libellé. */
-export function countSameAmountOnDate(
-  propertyId: string, categoryId: string, e: ReturnType<typeof cleanEntry>,
-): number {
-  return row<{ n: number }>(
-    "SELECT COUNT(*) AS n FROM entries WHERE property_id = ? AND category_id = ? AND kind = ? AND date = ? AND cents = ?",
-    propertyId, categoryId, e.kind, e.date, e.cents,
-  )?.n ?? 0;
-}

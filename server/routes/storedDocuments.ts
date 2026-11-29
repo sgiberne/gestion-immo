@@ -37,6 +37,7 @@ storedDocumentsRouter.get("/properties/:pid/documents", (req, res) => {
   const secondStorage = keyState();
   res.json({
     documents: listDocuments(req.params.pid).map((d) => view(d, secondStorage === "ok")),
+    types: DOCUMENT_TYPES,
     secondStorage,
     syndicPropertyId: syndicPropertyId(),
     syndicConfigured: isExternalConfigured(),
@@ -61,16 +62,18 @@ storedDocumentsRouter.post("/properties/:pid/documents", pdfBody, (req, res) => 
     propertyId: pid, name, type, source: "manuel", docDate: date, addedDate: todayLocal(),
     size: data.length, externalId: null, seen: 1,
   }, data);
+  let backup = false;
   if (keyState() === "ok") {
     try {
       backupDocument(doc);
+      backup = true;
     } catch (err) {
       // le document est enregistré : la copie sera retentée par la synchronisation
       console.warn("Copie sur la clé impossible :", err instanceof Error ? err.message : err);
     }
   }
   snapshotDatabase(secondStorageDir);
-  res.status(201).json({ id: doc.id });
+  res.status(201).json({ id: doc.id, backup });
 });
 
 function requireDocument(id: string): StoredDocument {

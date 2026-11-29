@@ -13,18 +13,17 @@ function renderMenu(): void {
   select.value = state.currentId;
 }
 
-/** Pastille du menu Documents : nombre de nouveaux documents sur le site externe (rien si 0 ou site non configuré). */
+/** Pastille du menu Documents : nombre de documents du syndic pas encore vus (rien si 0). */
 let badgeSeq = 0;
 async function refreshDocsBadge(): Promise<void> {
   const badge = $(document, "#docs-badge");
   const mine = ++badgeSeq;
   try {
-    const status = await api<{ configured: boolean; newDocuments: unknown[] }>("/api/external/status");
+    const { newCount } = await api<{ newCount: number }>("/api/documents/status");
     if (mine !== badgeSeq) return; // une réponse plus récente est déjà arrivée
-    const n = status.configured ? status.newDocuments.length : 0;
-    badge.textContent = String(n);
-    badge.hidden = n === 0;
-    badge.title = `${n} nouveau(x) document(s)`;
+    badge.textContent = String(newCount);
+    badge.hidden = newCount === 0;
+    badge.title = `${newCount} nouveau(x) document(s)`;
   } catch {
     if (mine !== badgeSeq) return;
     badge.hidden = true; // la pastille est facultative : une erreur ne doit rien bloquer

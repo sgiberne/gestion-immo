@@ -58,5 +58,3 @@ export function analyzeFundCall(lines: string[]): Analysis {
   const label = (match ? match[0] : (title ?? "Appel de fonds")).trim().slice(0, 80);
   return { label, cents };
 }
-
-export const ANALYZERS: Record<string, (lines: string[]) => Analysis> = { appel_de_fonds: analyzeFundCall };

@@ -1,226 +1,200 @@
+// Page Documents : liste par année, synchronisation avec le syndic et la clé, ajout et suppression.
 import { api } from "../api";
-import { current } from "../state";
+import { pickYear, yearsOf } from "../documentYears";
+import { current, state } from "../state";
+import type { DocumentList, DocumentRow, SyncReport } from "../types";
 import { $, escapeHtml, fmt, frDate, handler, today } from "../util";
+import { renderAddForm } from "./documentAdd";
 
-type Analysis = { label: string; cents: number };
-
-/** Lit un fichier en base64 (sans le préfixe « data: »). */
-function toBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
-    reader.onerror = () => reject(new Error("Lecture du fichier impossible."));
-    reader.readAsDataURL(file);
-  });
-}
-
-type ExternalDocument = { id: string; title: string; date: string; folder: string; isNew?: boolean };
-type ExternalStatus = { configured: boolean; lastCheck: string | null; newDocuments: ExternalDocument[] };
-
-type ImportReport = {
-  added: { title: string; date: string; cents: number }[];
-  alreadyThere: number;
-  ignored: number;
-  failed: { title: string; error: string }[];
+const STORAGE_WARNINGS: Record<DocumentList["secondStorage"], string> = {
+  ok: "",
+  "non-configure": "2ᵉ sauvegarde non configurée : renseignez SECOND_STORAGE_DIR dans le fichier .env.",
+  absent: "Clé de sauvegarde absente : les documents ne sont pas copiés pour l'instant.",
+  "autre-base": "Cette clé contient la sauvegarde d'une autre base : rien n'y est lu ni écrit.",
 };
 
-/** Affiche le montant trouvé et le formulaire d'ajout de la dépense. */
-function showFound(result: HTMLElement, propertyId: string, found: Analysis, date: string): void {
-  result.innerHTML = `
-    <p>Montant à régler trouvé : <strong>${fmt(found.cents)}</strong></p>
-    <form id="add">
-      <label>Libellé <input id="label" type="text" maxlength="80" value="${escapeHtml(found.label)}" /></label>
-      <label>Date <input id="date" type="date" required value="${date}" /></label>
-      <div class="actions"><button type="submit">Ajouter aux dépenses</button></div>
-    </form>`;
-  $<HTMLFormElement>(result, "#add").addEventListener("submit", handler(async (e2) => {
-    e2.preventDefault();
-    try {
-      await api(`/api/properties/${propertyId}/documents/fund-call`, "POST", {
-        label: $<HTMLInputElement>(result, "#label").value,
-        date: $<HTMLInputElement>(result, "#date").value,
-        cents: found.cents,
-      });
-      result.innerHTML = `<p>Dépense de ${fmt(found.cents)} ajoutée (catégorie « Appel de fonds »). <a href="#/operations">Voir les opérations</a></p>`;
-    } catch (err) {
-      alert(err instanceof Error ? err.message : String(err));
-    }
-  }));
+const mark = (ok: boolean): string => (ok ? '<span class="recette">✓</span>' : '<span class="depense">✗</span>');
+const frOrDash = (iso: string): string => (iso ? frDate(iso) : "—");
+
+function expenseCell(expense: DocumentRow["expense"]): string {
+  if (!expense) return "—";
+  if (expense.status === "created") return fmt(expense.cents ?? 0);
+  if (expense.status === "existing") return "déjà saisie";
+  if (expense.status === "deleted") return "supprimée";
+  return `<span class="error">⚠ ${escapeHtml(expense.error ?? "échec")}</span>`;
 }
 
-/** Section « site externe » : liste les PDF du site, puis analyse celui qu'on choisit. */
-function renderExternal(box: HTMLElement, propertyId: string): void {
-  const section = $(box, "#external");
-  const body = $(section, "#external-body");
-  const result = $(section, "#external-result");
-  let documents: ExternalDocument[] = [];
+function rowHtml(d: DocumentRow): string {
+  return `<tr>
+    <td>${frOrDash(d.docDate)}</td>
+    <td>${escapeHtml(d.type)}</td>
+    <td><a href="/api/documents/${encodeURIComponent(d.id)}/file" target="_blank" rel="noopener">${escapeHtml(d.name)}</a></td>
+    <td>${d.source}</td>
+    <td>${frDate(d.addedDate)}</td>
+    <td>${mark(d.local)}</td>
+    <td>${mark(d.backup)}</td>
+    <td>${expenseCell(d.expense)}</td>
+    <td class="num">${d.source === "manuel"
+      ? `<button type="button" class="ghost danger" data-delete="${escapeHtml(d.id)}" title="Supprimer">✕</button>` : ""}</td>
+  </tr>`;
+}
 
-  // Nouveaux documents détectés par la vérification quotidienne
-  const newBox = $(section, "#new-docs");
-  const showNew = async (): Promise<void> => {
-    try {
-      const st = await api<ExternalStatus>("/api/external/status");
-      if (!st.configured) return;
-      const last = st.lastCheck ? `Dernière vérification : ${frDate(st.lastCheck)}.` : "Pas encore vérifié.";
-      newBox.innerHTML = st.newDocuments.length
-        ? `<div class="new-docs"><strong>${st.newDocuments.length} nouveau(x) document(s)</strong>
-             <ul>${st.newDocuments.map((d) => `<li>${frDate(d.date)} — ${escapeHtml(d.title)} (${escapeHtml(d.folder)})</li>`).join("")}</ul>
-             <button type="button" class="ghost" id="seen">Marquer comme vus</button></div>
-           <p class="muted">${last}</p>`
-        : `<p class="muted">Aucun nouveau document. ${last}</p>`;
-    } catch {
-      newBox.textContent = "";
-    }
-  };
-  newBox.addEventListener("click", handler(async (ev) => {
-    if (!(ev.target as HTMLElement).closest("#seen")) return;
-    try {
-      await api("/api/external/seen", "POST");
-    } catch (err) {
-      alert(err instanceof Error ? err.message : String(err));
-      return;
-    }
-    await showNew();
-    window.dispatchEvent(new Event("documents-changed"));
-  }));
-  void showNew();
-
-  const zip = $<HTMLButtonElement>(section, "#zip");
-  zip.addEventListener("click", handler(async () => {
-    zip.disabled = true;
-    try {
-      const res = await fetch("/api/external/documents/download-all");
-      if (!res.ok) {
-        const msg = await res.json().then((j: { error?: string }) => j.error).catch(() => undefined);
-        throw new Error(msg ?? `Erreur serveur (${res.status})`);
-      }
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(await res.blob());
-      link.download = `documents-${today()}.zip`;
-      document.body.append(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(link.href), 60_000); // laisse le navigateur démarrer l'enregistrement
-    } catch (err) {
-      alert(err instanceof Error ? err.message : String(err));
-    } finally {
-      zip.disabled = false;
-    }
-  }));
-
-  const report = $(section, "#import-report");
-  const importAll = $<HTMLButtonElement>(section, "#import-all");
-  importAll.addEventListener("click", handler(async () => {
-    report.textContent = "Téléchargement et analyse des appels de fonds…";
-    importAll.disabled = true;
-    try {
-      const r = await api<ImportReport>(`/api/properties/${propertyId}/external/import-fund-calls`, "POST");
-      const lines = [
-        `<p><strong>${r.added.length}</strong> dépense(s) ajoutée(s) (catégorie « Appel de fonds »)` +
-          (r.alreadyThere ? `, ${r.alreadyThere} déjà présente(s)` : "") + `. <a href="#/operations">Voir les opérations</a></p>`,
-      ];
-      if (r.added.length) {
-        lines.push(`<ul>${r.added.map((a) => `<li>${frDate(a.date)} — ${escapeHtml(a.title)} : ${fmt(a.cents)}</li>`).join("")}</ul>`);
-      }
-      if (r.failed.length) {
-        lines.push(`<p>Non importés :</p><ul>${r.failed.map((f) => `<li>${escapeHtml(f.title)} : ${escapeHtml(f.error)}</li>`).join("")}</ul>`);
-      }
-      report.innerHTML = lines.join("");
-    } catch (err) {
-      report.textContent = err instanceof Error ? err.message : String(err);
-    } finally {
-      importAll.disabled = false;
-    }
-  }));
-
-  $(section, "#load").addEventListener("click", handler(async () => {
-    result.innerHTML = "";
-    body.textContent = "Connexion au site…";
-    try {
-      documents = (await api<{ documents: ExternalDocument[] }>("/api/external/documents")).documents;
-    } catch (err) {
-      body.textContent = err instanceof Error ? err.message : String(err);
-      return;
-    }
-    void showNew();
-    window.dispatchEvent(new Event("documents-changed"));
-    if (!documents.length) {
-      body.textContent = "Aucun PDF trouvé sur le site.";
-      return;
-    }
-    body.innerHTML = `
-      <form id="pick">
-        <label>Document
-          <select id="doc">${documents.map((d) =>
-            `<option value="${escapeHtml(d.id)}">${d.isNew ? "● Nouveau — " : ""}${frDate(d.date)} — ${escapeHtml(d.title)} (${escapeHtml(d.folder)})</option>`).join("")}
-          </select>
-        </label>
-        <div class="actions"><button type="submit">Analyser ce document</button></div>
-      </form>`;
-    $(body, "#doc").addEventListener("change", () => { result.innerHTML = ""; });
-    $<HTMLFormElement>(body, "#pick").addEventListener("submit", handler(async (ev) => {
-      ev.preventDefault();
-      result.innerHTML = "";
-      try {
-        const id = $<HTMLSelectElement>(body, "#doc").value;
-        const doc = documents.find((d) => d.id === id);
-        const found = await api<Analysis>(`/api/external/documents/${encodeURIComponent(id)}/analyze`, "POST", { type: "appel_de_fonds" });
-        showFound(result, propertyId, found, doc?.date ?? today());
-      } catch (err) {
-        alert(err instanceof Error ? err.message : String(err));
-      }
-    }));
-  }));
+function reportHtml(r: SyncReport): string {
+  const summary = `Synchronisation terminée : ${r.downloaded} téléchargé(s), ${r.restored} restauré(s), ` +
+    `${r.copied} copié(s) sur la clé, ${r.expenses} dépense(s) ajoutée(s).`;
+  const errors = r.errors.length
+    ? `<ul class="error">${r.errors.map((e) => `<li>${escapeHtml(e)}</li>`).join("")}</ul>` : "";
+  return `<p>${summary}</p>${errors}`;
 }
 
 export async function renderDocuments(box: HTMLElement): Promise<void> {
   const property = current();
+  const url = `/api/properties/${property.id}/documents`;
+  let data = await api<DocumentList>(url);
+  let wanted: string | null = null;
+
   box.innerHTML = `
-    <h1>Documents — ${escapeHtml(property.name)}</h1>
-    <section class="card">
-      <h2>Analyser un PDF</h2>
-      <form id="form">
-        <label>Type de document
-          <select id="type"><option value="appel_de_fonds">Appel de fonds</option></select>
-        </label>
-        <label>Fichier PDF <input id="file" type="file" accept="application/pdf,.pdf" required /></label>
-        <div class="actions"><button type="submit" id="analyze">Analyser</button></div>
-      </form>
-      <div id="result"></div>
-    </section>
-    <section class="card" id="external">
-      <h2>Récupérer depuis le site du syndic</h2>
-      <p>Se connecte au site configuré dans le fichier <code>.env</code> et liste ses PDF (appels de fonds…).</p>
+    <div class="head">
+      <h1>Documents — ${escapeHtml(property.name)}</h1>
       <div class="actions">
-        <button type="button" id="load">Charger la liste</button>
-        <button type="button" id="import-all">Importer tous les appels de fonds</button>
-        <button type="button" id="zip">Télécharger tous les documents (ZIP)</button>
+        <button type="button" id="sync">Synchroniser maintenant</button>
+        <button type="button" id="show-add">Ajouter un document</button>
       </div>
-      <div id="new-docs"></div>
-      <div id="import-report"></div>
-      <div id="external-body"></div>
-      <div id="external-result"></div>
+    </div>
+    <div id="warnings"></div>
+    <div id="syndic"></div>
+    <div id="report"></div>
+    <section class="card" id="add" hidden></section>
+    <section class="card">
+      <div class="pager" id="pager"></div>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Date doc.</th><th>Type</th><th>Nom</th><th>Source</th><th>Ajouté le</th>
+          <th>Local</th><th>2ᵉ</th><th>Dépense</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
     </section>`;
-  renderExternal(box, property.id);
 
-  const result = $(box, "#result");
-  const reset = (): void => { result.innerHTML = ""; };
-  $(box, "#file").addEventListener("change", reset);
-  $(box, "#type").addEventListener("change", reset);
+  const drawNotices = (): void => {
+    const warnings = [
+      STORAGE_WARNINGS[data.secondStorage],
+      data.syndicConfigured && !data.syndicPropertyId
+        ? "Choisissez le logement du compte du syndic : rien n'est téléchargé pour l'instant." : "",
+      data.syndicConfigured && data.lastCheckError ? `Dernière vérification du syndic en échec : ${data.lastCheckError}` : "",
+    ].filter(Boolean);
+    $(box, "#warnings").innerHTML = warnings.map((w) => `<p class="warning">⚠ ${escapeHtml(w)}</p>`).join("");
+    $(box, "#syndic").innerHTML = data.syndicConfigured
+      ? `<label class="inline">Compte du syndic
+          <select id="syndic-property">
+            ${data.syndicPropertyId ? "" : '<option value="" selected disabled>— à choisir —</option>'}
+            ${state.properties.map((p) =>
+              `<option value="${escapeHtml(p.id)}" ${p.id === data.syndicPropertyId ? "selected" : ""}>${escapeHtml(p.name)}</option>`).join("")}
+          </select>
+        </label>`
+      : "";
+  };
 
-  $<HTMLFormElement>(box, "#form").addEventListener("submit", handler(async (ev) => {
-    ev.preventDefault();
-    reset();
+  const drawList = (): void => {
+    const years = yearsOf(data.documents);
+    const year = pickYear(years, wanted, today().slice(0, 4));
+    wanted = year;
+    const i = years.indexOf(year);
+    const label = (y: string | undefined): string => (y === "" ? "Sans date" : y ?? "");
+    const button = (y: string | undefined, text: string): string =>
+      `<button type="button" class="ghost" ${y === undefined ? "disabled" : `data-year="${y}"`}>${text}</button>`;
+    const shown = data.documents.filter((d) => d.docDate.slice(0, 4) === year);
+    $(box, "#pager").innerHTML = years.length
+      ? `${button(years[i + 1], `← ${label(years[i + 1])}`)}
+         <select id="year" aria-label="Année">
+           ${years.map((y) => `<option value="${y}" ${y === year ? "selected" : ""}>${label(y)}</option>`).join("")}
+         </select>
+         ${button(years[i - 1], `${label(years[i - 1])} →`)}
+         <span class="muted">${shown.length} document(s)</span>`
+      : "";
+    $(box, "#rows").innerHTML = shown.length
+      ? shown.map(rowHtml).join("")
+      : `<tr><td colspan="9" class="empty">Aucun document.</td></tr>`;
+  };
+
+  const draw = (): void => {
+    drawNotices();
+    drawList();
+  };
+  const reload = async (): Promise<void> => {
+    data = await api<DocumentList>(url);
+    draw();
+  };
+  /** La page ouverte vaut « vu » : la pastille du menu et le pied de page se mettent à jour. */
+  const markSeen = async (): Promise<void> => {
+    // page quittée entre-temps (synchronisation longue) : rien n'a été montré
+    if (!box.isConnected) return;
     try {
-      const file = $<HTMLInputElement>(box, "#file").files?.[0];
-      if (!file) return;
-      const found = await api<Analysis>("/api/documents/analyze", "POST", {
-        type: $<HTMLSelectElement>(box, "#type").value,
-        data: await toBase64(file),
-      });
-      showFound(result, property.id, found, today());
+      await api("/api/documents/seen", "POST");
+    } catch {
+      // la pastille est facultative
+    }
+    window.dispatchEvent(new Event("documents-changed"));
+  };
+  const attempt = async (action: () => Promise<void>): Promise<void> => {
+    try {
+      await action();
     } catch (err) {
       alert(err instanceof Error ? err.message : String(err));
     }
+  };
+
+  draw();
+  void markSeen();
+  renderAddForm($(box, "#add"), property.id, data.types, async (docDate, backedUp) => {
+    $(box, "#report").innerHTML = `<p>Document ajouté${backedUp ? "." : " — 2ᵉ sauvegarde en attente."}</p>`;
+    wanted = docDate.slice(0, 4);
+    await reload();
+    window.dispatchEvent(new Event("documents-changed"));
+  });
+  $(box, "#show-add").addEventListener("click", () => { $(box, "#add").hidden = false; });
+
+  const syncButton = $<HTMLButtonElement>(box, "#sync");
+  syncButton.addEventListener("click", handler(async () => {
+    syncButton.disabled = true;
+    $(box, "#report").innerHTML = "<p>Synchronisation en cours…</p>";
+    try {
+      const report = await api<SyncReport>("/api/documents/sync", "POST");
+      $(box, "#report").innerHTML = reportHtml(report);
+      await reload();
+      await markSeen();
+    } catch (err) {
+      $(box, "#report").innerHTML = `<p class="error">${escapeHtml(err instanceof Error ? err.message : String(err))}</p>`;
+    } finally {
+      syncButton.disabled = false;
+    }
+  }));
+
+  $(box, "#syndic").addEventListener("change", handler(async (ev) => {
+    const propertyId = (ev.target as HTMLSelectElement).value;
+    await attempt(async () => {
+      await api("/api/documents/syndic-property", "PUT", { propertyId });
+      await reload();
+    });
+    drawNotices(); // en cas d'échec, la liste revient au logement réellement enregistré
+  }));
+
+  $(box, "#pager").addEventListener("click", (ev) => {
+    const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>("button[data-year]");
+    if (!btn) return;
+    wanted = btn.dataset.year ?? null;
+    drawList();
+  });
+  $(box, "#pager").addEventListener("change", (ev) => {
+    wanted = (ev.target as HTMLSelectElement).value;
+    drawList();
+  });
+
+  $(box, "#rows").addEventListener("click", handler(async (ev) => {
+    const id = (ev.target as HTMLElement).closest<HTMLButtonElement>("button[data-delete]")?.dataset.delete;
+    if (!id || !confirm("Supprimer ce document des deux stockages ?")) return;
+    await attempt(async () => {
+      await api(`/api/documents/${encodeURIComponent(id)}`, "DELETE");
+      await reload();
+      window.dispatchEvent(new Event("documents-changed"));
+    });
   }));
 }

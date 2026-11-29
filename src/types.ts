@@ -25,3 +25,20 @@ export interface Recurrence {
   startDate: string;
   endDate: string | null;
 }
+
+export interface DocumentRow {
+  id: string; name: string; type: string; source: "syndic" | "manuel";
+  /** AAAA-MM-JJ, ou "" sans date. */
+  docDate: string;
+  addedDate: string; local: boolean; backup: boolean;
+  expense: null | { status: "created" | "existing" | "deleted" | "failed"; cents: number | null; error: string | null };
+}
+export interface DocumentList {
+  documents: DocumentRow[];
+  types: string[];
+  secondStorage: "ok" | "non-configure" | "absent" | "autre-base";
+  syndicPropertyId: string | null;
+  syndicConfigured: boolean;
+  lastCheckError: string | null;
+}
+export interface SyncReport { downloaded: number; restored: number; copied: number; expenses: number; errors: string[] }

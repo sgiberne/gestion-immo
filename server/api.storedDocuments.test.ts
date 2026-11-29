@@ -12,8 +12,10 @@ describe("documents ajoutés à la main", () => {
       const pid = await firstProperty(api);
       const r = await addManual(api, pid);
       expect(r.status).toBe(201);
+      expect(r.body.backup).toBe(true);
       const list = await listFor(api, pid);
       expect(list.secondStorage).toBe("ok");
+      expect(list.types).toEqual(["Assemblées Générales", "Règlement de copropriété", "Relevés des charges et produits"]);
       expect(list.documents).toEqual([{
         id: r.body.id, name: "PV", type: "Assemblées Générales", source: "manuel", docDate: "2025-05-12",
         addedDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), local: true, backup: true, expense: null,
@@ -46,7 +48,9 @@ describe("documents ajoutés à la main", () => {
     await withStorages(async ({ api, keyDir }) => {
       unmount(keyDir);
       const pid = await firstProperty(api);
-      expect((await addManual(api, pid)).status).toBe(201);
+      const added = await addManual(api, pid);
+      expect(added.status).toBe(201);
+      expect(added.body.backup).toBe(false); // la page annonce « 2ᵉ sauvegarde en attente »
       const list = await listFor(api, pid);
       expect(list.secondStorage).toBe("absent");
       expect(list.documents[0]).toMatchObject({ local: true, backup: false });
