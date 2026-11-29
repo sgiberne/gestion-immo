@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { documentRelPath, safeSegment } from "./documentPaths";
+import { asideName, documentRelPath, safeSegment } from "./documentPaths";
 
 describe("documentRelPath", () => {
   it("range par logement, année et type", () => {
@@ -48,5 +48,18 @@ describe("documentRelPath", () => {
 
   it("ne laisse ni point ni espace final après la coupe", () => {
     expect(safeSegment(`${"a".repeat(79)}. suite`)).toBe("a".repeat(79));
+  });
+});
+
+describe("asideName", () => {
+  it("met de côté sous un nom distinct", () => {
+    expect(asideName("PV.pdf", "0123abcd")).toBe("PV (ancien 0123abcd).pdf");
+  });
+
+  it("raccourcit un nom long pour rester sous 255 octets", () => {
+    const name = asideName(`${"€".repeat(80)} (2).pdf`, "0123abcd");
+    expect(Buffer.byteLength(name)).toBeLessThanOrEqual(255);
+    expect(name.endsWith(" (ancien 0123abcd).pdf")).toBe(true);
+    expect(name.startsWith("€€€")).toBe(true);
   });
 });

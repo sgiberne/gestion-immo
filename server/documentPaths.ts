@@ -32,3 +32,14 @@ export function documentRelPath(property: string, docDate: string, type: string,
   for (let n = 2; used.has(key(path)); n++) path = `${base} (${n}).pdf`;
   return path;
 }
+
+/** Nom sous lequel mettre de côté le fichier `fileName`, raccourci pour rester sous les 255 octets d'ext4. */
+export function asideName(fileName: string, tag: string): string {
+  const suffix = ` (ancien ${tag}).pdf`;
+  let stem = "";
+  for (const c of fileName.replace(/\.pdf$/i, "")) {
+    if (Buffer.byteLength(stem + c + suffix) > 255) break;
+    stem += c;
+  }
+  return stem + suffix;
+}

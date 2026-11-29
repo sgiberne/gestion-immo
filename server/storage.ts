@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { HttpError } from "./validation";
 
 /** Fichier témoin, créé une fois à la main sur la clé : sans lui, rien n'y est lu ni écrit. */
 export const MARKER = ".gestion-immo-cle";
@@ -33,7 +34,7 @@ export function secondStorageState(dir: string, dbId: string): SecondStorage {
 function makeParent(file: string, root?: string): void {
   const parent = path.dirname(file);
   if (!root) return void fs.mkdirSync(parent, { recursive: true });
-  if (!fs.existsSync(path.join(root, MARKER))) throw new Error("Clé absente.");
+  if (!fs.existsSync(path.join(root, MARKER))) throw new HttpError(409, "Clé absente.");
   let dir = root;
   for (const part of path.relative(root, parent).split(path.sep).filter(Boolean)) {
     dir = path.join(dir, part);

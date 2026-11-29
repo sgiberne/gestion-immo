@@ -21,12 +21,17 @@ const FOLDERS = [
 
 export interface FakeExtranet {
   url: string;
-  /** Publie un nouveau PDF (dans le classeur « Appels ») pendant que le serveur tourne. */
-  addDocument(id: number, title: string, date: string | null): void;
+  /**
+   * Publie un nouveau PDF (dans le classeur « Appels ») pendant que le serveur tourne.
+   * `lines` : texte du PDF ; null = le site renvoie autre chose qu'un PDF.
+   */
+  addDocument(id: number, title: string, date: string | null, lines?: string[] | null, folder?: number): void;
+  /** Change le contenu d'un document déjà publié. */
+  setLines(id: number, lines: string[]): void;
   stop(): Promise<void>;
 }
 
-interface FakeDoc { id: number; title: string; date_commit: string | null; mime_type: string; folder: number }
+interface FakeDoc { id: number; title: string; date_commit: string | null; mime_type: string; folder: number; lines?: string[] | null }
 
 /**
  * `redirectLogin` : /authenticate répond par une redirection 302 (avec le cookie), comme certains sites.
@@ -75,7 +80,7 @@ export async function startFakeExtranet(options: { redirectLogin?: boolean; maxP
       const doc = docs.find((d) => d.id === Number(dl[1]));
       if (!doc) return json(404, {});
       res.writeHead(200, { "content-type": "application/pdf" });
-      res.end(pdfWithLines([doc.title, "MONTANT A REGLER : 485,40 EUR"]));
+      res.end(doc.lines === null ? "indisponible" : pdfWithLines(doc.lines ?? [doc.title, "MONTANT A REGLER : 485,40 EUR"]));
       return;
     }
     json(404, {});
@@ -83,8 +88,12 @@ export async function startFakeExtranet(options: { redirectLogin?: boolean; maxP
   await new Promise<void>((resolve) => server.listen(0, resolve));
   return {
     url: `http://localhost:${(server.address() as AddressInfo).port}`,
-    addDocument: (id, title, date) =>
-      void docs.push({ id, title, date_commit: date && `${date}T00:00:00+01:00`, mime_type: "application/pdf", folder: 11 }),
+    addDocument: (id, title, date, lines, folder = 11) =>
+      void docs.push({ id, title, date_commit: date && `${date}T00:00:00+01:00`, mime_type: "application/pdf", folder, lines }),
+    setLines: (id, lines) => {
+      const i = docs.findIndex((d) => d.id === id);
+      docs[i] = { ...docs[i], lines }; // copie : FAKE_DOCUMENTS est partagé entre les tests
+    },
     stop: () => new Promise((resolve) => server.close(() => resolve())),
   };
 }

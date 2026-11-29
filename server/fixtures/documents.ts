@@ -2,8 +2,10 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { expect } from "vitest";
 import { withTestServer, type Api, type Res } from "./api";
 import { pdfWithLines } from "./data";
+import { FAKE_PASSWORD, FAKE_USER, startFakeExtranet, type FakeExtranet } from "./externalSite";
 
 export interface Storages { api: Api; localDir: string; keyDir: string }
 
@@ -48,3 +50,25 @@ export const filesIn = (dir: string): string[] =>
   fs.existsSync(dir)
     ? (fs.readdirSync(dir, { recursive: true }) as string[]).filter((f) => fs.statSync(path.join(dir, f)).isFile()).sort()
     : [];
+
+/** Faux extranet + serveur à deux stockages. `prepare` agit sur le site avant le démarrage du serveur. */
+export async function withSite(
+  fn: (ctx: Storages & { site: FakeExtranet }) => Promise<void>,
+  options: { prepare?: (site: FakeExtranet) => void; seed?: (dir: string) => void } = {},
+): Promise<void> {
+  const site = await startFakeExtranet();
+  try {
+    options.prepare?.(site);
+    await withStorages((ctx) => fn({ ...ctx, site }),
+      { SYNDIC_SITE_URL: site.url, SYNDIC_SITE_USER: FAKE_USER, SYNDIC_SITE_PASSWORD: FAKE_PASSWORD }, options.seed);
+  } finally {
+    await site.stop();
+  }
+}
+
+/** Synchronisation forcée ; au retour, plus aucune synchronisation ne tourne. */
+export async function sync(api: Api): Promise<any> {
+  const r = await api.post("/api/documents/sync");
+  expect(r.status).toBe(200);
+  return r.body;
+}

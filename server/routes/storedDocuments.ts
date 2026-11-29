@@ -1,16 +1,19 @@
 // Documents conservés : liste par logement, ajout manuel, ouverture et suppression.
 import express, { Router } from "express";
 import { secondStorageDir } from "../config";
-import { row } from "../db";
-import { snapshotDatabase } from "../dbSnapshot";
+import { row, run } from "../db";
+import { databaseBackupStatus, snapshotDatabase } from "../dbSnapshot";
 import { DOCUMENT_TYPES } from "../documentPaths";
-import { getDocument, listDocuments, type StoredDocument } from "../documentRepository";
+import { getDocument, getState, listDocuments, setState, type StoredDocument } from "../documentRepository";
 import { backupDocument, keyState, removeDocument, storeDocument } from "../documentStore";
+import { runSync } from "../documentSync";
+import { isExternalConfigured } from "../externalSite";
 import { todayLocal } from "../recurrence";
 import { requireProperty } from "../repository";
 import { isPresent } from "../storage";
 import { backupPath, localPath } from "../storagePaths";
-import { cleanName, HttpError, isDate } from "../validation";
+import { syndicPropertyId } from "../syndicDownload";
+import { cleanId, cleanName, HttpError, isDate } from "../validation";
 
 export const storedDocumentsRouter = Router();
 
@@ -35,6 +38,9 @@ storedDocumentsRouter.get("/properties/:pid/documents", (req, res) => {
   res.json({
     documents: listDocuments(req.params.pid).map((d) => view(d, secondStorage === "ok")),
     secondStorage,
+    syndicPropertyId: syndicPropertyId(),
+    syndicConfigured: isExternalConfigured(),
+    lastCheckError: getState("last_check_error") ?? null,
   });
 });
 
@@ -103,5 +109,29 @@ storedDocumentsRouter.delete("/documents/:id", (req, res) => {
     throw new HttpError(409, "Cette clé contient la sauvegarde d'une autre base : suppression impossible.");
   removeDocument(doc, state === "ok");
   snapshotDatabase(secondStorageDir);
+  res.status(204).end();
+});
+
+storedDocumentsRouter.post("/documents/sync", (_req, res, next) => {
+  runSync({ force: true }).then((report) => res.json(report)).catch(next);
+});
+
+storedDocumentsRouter.put("/documents/syndic-property", (req, res) => {
+  const id = cleanId((req.body as { propertyId?: unknown } | undefined)?.propertyId);
+  requireProperty(id);
+  setState("syndic_property", id);
+  res.status(204).end();
+});
+
+/** Pour le menu et le pied de page : documents du syndic pas encore vus, et sauvegarde de la base. */
+storedDocumentsRouter.get("/documents/status", (_req, res) => {
+  res.json({
+    newCount: row<{ n: number }>("SELECT COUNT(*) AS n FROM documents WHERE seen = 0")!.n,
+    database: databaseBackupStatus(secondStorageDir),
+  });
+});
+
+storedDocumentsRouter.post("/documents/seen", (_req, res) => {
+  run("UPDATE documents SET seen = 1 WHERE seen = 0");
   res.status(204).end();
 });
