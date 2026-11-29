@@ -1,5 +1,7 @@
 export type Kind = "depense" | "recette";
-export interface Property { id: string; name: string; entryCount: number }
+export interface Property { id: string; name: string; entryCount: number; syndic: string | null }
+/** Syndics du fichier .env, et ce qu'il faut y corriger. */
+export interface SyndicList { syndics: { name: string }[]; problems: string[] }
 export interface Category { id: string; name: string; used: number }
 export interface Entry {
   id: string;
@@ -31,6 +33,8 @@ export interface DocumentRow {
   /** AAAA-MM-JJ, ou "" sans date. */
   docDate: string;
   addedDate: string; local: boolean; backup: boolean; printed: boolean;
+  /** Syndic d'origine, null s'il n'est plus dans le .env ou pour un ajout manuel. */
+  syndicName: string | null;
   expense: null | { status: "created" | "existing" | "deleted" | "failed"; cents: number | null; error: string | null; entryId: string | null };
 }
 export interface DocumentList {
@@ -39,8 +43,9 @@ export interface DocumentList {
   /** Types qu'on ne peut ni donner ni retirer à un document, et pourquoi. */
   lockedTypes: { name: string; reason: string }[];
   secondStorage: "ok" | "non-configure" | "absent" | "autre-base";
-  syndicPropertyId: string | null;
-  syndicConfigured: boolean;
+  /** Nom du syndic du logement, et s'il manque au fichier .env. */
+  syndic: string | null;
+  syndicMissing: boolean;
   lastCheckError: string | null;
 }
 export interface SyncReport { downloaded: number; restored: number; copied: number; expenses: number; errors: string[] }

@@ -2,14 +2,27 @@ import { api } from "../api";
 import { renderNameManager, type Item } from "../nameManager";
 import { loadProperties, state } from "../state";
 import type { Property } from "../types";
-import { $, handler } from "../util";
+import { $, escapeHtml, handler } from "../util";
+import { renderSyndics } from "./propertySyndics";
 
 const plural = (n: number): string => `${n} opération${n > 1 ? "s" : ""}`;
 
 export async function renderProperties(box: HTMLElement, refreshMenu: () => void): Promise<void> {
   const manager = document.createElement("div");
+  const syndics = document.createElement("div");
   const backup = document.createElement("div");
-  box.append(manager, backup);
+  box.append(manager, syndics, backup);
+
+  /** Redessinée après un ajout, un renommage ou une suppression, dans un élément neuf. */
+  const drawSyndics = async (): Promise<void> => {
+    const child = document.createElement("div");
+    syndics.replaceChildren(child);
+    try {
+      await renderSyndics(child);
+    } catch (err) {
+      child.innerHTML = `<p class="error">${escapeHtml((err as Error).message)}</p>`;
+    }
+  };
 
   await renderNameManager(manager, {
     title: "Logements",
@@ -34,8 +47,10 @@ export async function renderProperties(box: HTMLElement, refreshMenu: () => void
     afterChange: async () => {
       await loadProperties();
       refreshMenu();
+      await drawSyndics();
     },
   });
+  await drawSyndics();
 
   backup.innerHTML = `
     <section class="card">

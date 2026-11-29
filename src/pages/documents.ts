@@ -2,11 +2,12 @@
 import { api } from "../api";
 import { pickYear, yearsOf } from "../documentYears";
 import { operationLink } from "../hash";
-import { current, state } from "../state";
+import { current } from "../state";
 import type { DocumentList, DocumentRow, SyncReport } from "../types";
 import { $, docDateText, escapeHtml, fmt, frDate, handler, today } from "../util";
 import { renderAddForm, setTypeOptions } from "./documentAdd";
 import { loadUnovertaken, printedCell, storePrinted } from "./documentPrinted";
+import { sourceText, syndicWarnings } from "./documentSource";
 import { typeCell } from "./documentTypeCell";
 import { renderTypes } from "./documentTypes";
 
@@ -36,7 +37,7 @@ function rowHtml(d: DocumentRow, { types, lockedTypes }: DocumentList, pending?:
     <td>${docDateText(d.docDate)}</td>
     <td>${typeCell(d, types, lockedTypes, pending)}</td>
     <td><a href="/api/documents/${encodeURIComponent(d.id)}/file" target="_blank" rel="noopener">${escapeHtml(d.name)}</a></td>
-    <td>${d.source}</td>
+    <td>${escapeHtml(sourceText(d))}</td>
     <td>${frDate(d.addedDate)}</td>
     <td>${mark(d.local)}</td>
     <td>${mark(d.backup)}</td>
@@ -71,7 +72,6 @@ export async function renderDocuments(box: HTMLElement): Promise<void> {
       </div>
     </div>
     <div id="warnings"></div>
-    <div id="syndic"></div>
     <div id="report"></div>
     <section class="card" id="add" hidden></section>
     <div id="types" hidden></div>
@@ -85,22 +85,8 @@ export async function renderDocuments(box: HTMLElement): Promise<void> {
     </section>`;
 
   const drawNotices = (): void => {
-    const warnings = [
-      STORAGE_WARNINGS[data.secondStorage],
-      data.syndicConfigured && !data.syndicPropertyId
-        ? "Choisissez le logement du compte du syndic : rien n'est téléchargé pour l'instant." : "",
-      data.syndicConfigured && data.lastCheckError ? `Dernière vérification du syndic en échec : ${data.lastCheckError}` : "",
-    ].filter(Boolean);
+    const warnings = [STORAGE_WARNINGS[data.secondStorage], ...syndicWarnings(data)].filter(Boolean);
     $(box, "#warnings").innerHTML = warnings.map((w) => `<p class="warning">⚠ ${escapeHtml(w)}</p>`).join("");
-    $(box, "#syndic").innerHTML = data.syndicConfigured
-      ? `<label class="inline">Compte du syndic
-          <select id="syndic-property">
-            ${data.syndicPropertyId ? "" : '<option value="" selected disabled>— à choisir —</option>'}
-            ${state.properties.map((p) =>
-              `<option value="${escapeHtml(p.id)}" ${p.id === data.syndicPropertyId ? "selected" : ""}>${escapeHtml(p.name)}</option>`).join("")}
-          </select>
-        </label>`
-      : "";
   };
 
   /** Types en cours d'application, par document : ces listes restent grisées sur le choix fait, même redessinées. */
@@ -204,15 +190,6 @@ export async function renderDocuments(box: HTMLElement): Promise<void> {
     } finally {
       syncButton.disabled = false;
     }
-  }));
-
-  $(box, "#syndic").addEventListener("change", handler(async (ev) => {
-    const propertyId = (ev.target as HTMLSelectElement).value;
-    await attempt(async () => {
-      await api("/api/documents/syndic-property", "PUT", { propertyId });
-      await reload();
-    });
-    drawNotices(); // en cas d'échec, la liste revient au logement réellement enregistré
   }));
 
   $(box, "#pager").addEventListener("click", (ev) => {
