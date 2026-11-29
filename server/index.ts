@@ -7,7 +7,6 @@ import { openDb } from "./db";
 import { startDocumentSync } from "./documentSync";
 import { generateRecurrences } from "./recurrenceService";
 import { migrate } from "./schema";
-
 fs.mkdirSync(backupDir, { recursive: true });
 backupDatabase(dbFile, backupDir); // avant l'ouverture : on copie la base telle qu'elle était
 openDb(dbFile);

@@ -104,12 +104,17 @@ async function downloadFor(report: SyncReport, target: Target, force: boolean, k
   setState(listedAt, todayLocal());
   setState(key("error"), null);
 
-  const known = new Map(listDocuments()
-    .filter((d) => d.externalId && d.origin === origin && (d.propertyId === propertyId || d.adopted))
+  const stored = listDocuments().filter((d) => d.externalId);
+  const known = new Map(stored
+    .filter((d) => d.origin === origin && (d.propertyId === propertyId || d.adopted))
     .map((d) => [d.externalId!, d]));
+  // reprise en attente (voir syndicAdoption) : ces documents, déjà reçus d'un site `crypto`, ne sont pas retéléchargés
+  const awaiting = new Set(syndic.type === "crypto"
+    ? stored.filter((d) => d.source === "syndic" && !d.origin).map((d) => d.externalId!)
+    : []);
   const wanted = listed.filter((d) => {
     const doc = known.get(d.id);
-    return !doc || isMissing(doc, keyOk);
+    return doc ? isMissing(doc, keyOk) : !awaiting.has(d.id);
   });
   const failures: string[] = [];
   let abandoned = false;

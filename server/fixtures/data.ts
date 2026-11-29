@@ -108,7 +108,9 @@ export function seedLegacyDb(dir: string): void {
 
 // --- Base avec des documents ----------------------------------------------------------------------------
 
-export interface SeedDocument { id: string; name: string; type: string; source: "syndic" | "manuel"; date: string }
+export interface SeedDocument {
+  id: string; name: string; type: string; source: "syndic" | "manuel"; date: string; externalId?: string;
+}
 
 /** Base d'un logement « a » (« A ») ayant ces documents (sans fichiers) et, au besoin, déjà ces noms de types. */
 export function seedDocuments(documents: SeedDocument[], typeNames: string[] = []) {
@@ -125,10 +127,10 @@ export function seedDocuments(documents: SeedDocument[], typeNames: string[] = [
     `);
     const addType = db.prepare("INSERT INTO document_types (id, name) VALUES (?, ?)");
     typeNames.forEach((name, i) => addType.run(`t${i}`, name));
-    const add = db.prepare(`INSERT INTO documents (id, property_id, name, type, source, doc_date, added_date, rel_path, size)
-      VALUES (?, 'a', ?, ?, ?, ?, '2026-01-01', ?, 3)`);
+    const add = db.prepare(`INSERT INTO documents (id, property_id, name, type, source, doc_date, added_date, rel_path, size, external_id)
+      VALUES (?, 'a', ?, ?, ?, ?, '2026-01-01', ?, 3, ?)`);
     for (const d of documents)
-      add.run(d.id, d.name, d.type, d.source, d.date, `A/${d.date.slice(0, 4)}/${d.type}/${d.name}.pdf`);
+      add.run(d.id, d.name, d.type, d.source, d.date, `A/${d.date.slice(0, 4)}/${d.type}/${d.name}.pdf`, d.externalId ?? null);
     db.close();
   };
 }

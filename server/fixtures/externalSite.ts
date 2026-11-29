@@ -39,8 +39,10 @@ interface FakeDoc { id: number; title: string; date_commit: string | null; mime_
  * `redirectLogin` : /authenticate répond par une redirection 302 (avec le cookie), comme certains sites.
  * `maxPageSize` : le site plafonne la taille de page, quoi que demande `itemCountPerPage`.
  */
-export async function startFakeExtranet(options: { redirectLogin?: boolean; maxPageSize?: number } = {}): Promise<FakeExtranet> {
-  const docs: FakeDoc[] = [...FAKE_DOCUMENTS];
+export async function startFakeExtranet(
+  options: { redirectLogin?: boolean; maxPageSize?: number; empty?: boolean } = {},
+): Promise<FakeExtranet> {
+  const docs: FakeDoc[] = options.empty ? [] : [...FAKE_DOCUMENTS];
   const held = new Map<number, { arrived: () => void; released: Promise<void> }>();
   const server = http.createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://x");
