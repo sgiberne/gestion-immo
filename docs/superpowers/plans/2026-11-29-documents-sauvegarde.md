@@ -109,11 +109,13 @@ setState(key: string, value: string | null): void           // table external_st
 export const MARKER = ".gestion-immo-cle";
 export type SecondStorage = "ok" | "non-configure" | "absent" | "autre-base";
 secondStorageState(dir: string, dbId: string): SecondStorage   // inscrit dbId dans un témoin vide
-writeFileAtomic(file: string, data: Buffer): void              // temporaire court « .tmp-xxxx » dans le même dossier
-copyFileAtomic(from: string, to: string): void
+writeFileAtomic(file: string, data: Buffer, root?: string): void // root = la clé : témoin exigé, root jamais créé
+copyFileAtomic(from: string, to: string, root?: string): void    // toute écriture sur la clé passe `root`
+removeTemporaries(dir: string): void                           // temporaires abandonnés, à appeler par runSync
 isPresent(file: string, size: number): boolean
-localPath(relPath: string): string                             // sous documentsDir
-backupPath(relPath: string): string                            // sous secondStorageDir/documents
+// storagePaths.ts
+localPath(relPath), backupPath(relPath): string               // sous documentsDir, secondStorageDir/documents
+takenOnDisk(keyOk: boolean): (relPath: string) => boolean     // à passer à insertDocument
 ```
 
 Schéma : table `documents` (colonnes de `StoredDocument` en `snake_case`, `property_id` référence `properties`, `external_id` `UNIQUE`, `source` contrôlé par `CHECK`), `CREATE TABLE IF NOT EXISTS`. La migration crée la clé d'état `db_id` (`randomUUID`) si absente. `external_documents` est conservée.
@@ -148,7 +150,7 @@ it("présent = bonne taille", () => { /* isPresent vrai pour la taille exacte, f
 
 **Interfaces**
 - Consumes : `secondStorageState`, `getState/setState`, `run`.
-- Produces : `snapshotDatabase(dir = secondStorageDir): void` (ne lève jamais ; clés `last_db_copy` = `AAAA-MM-JJ`, `last_db_copy_error`) ; `databaseBackupStatus(dir = secondStorageDir, today = todayLocal()): { ok: boolean; lastCopy: string | null; reason: string | null }`.
+- Produces : `snapshotDatabase(dir: string): void` (ne lève jamais ; clés `last_db_copy` = `AAAA-MM-JJ`, `last_db_copy_error`) ; `databaseBackupStatus(dir: string, today = todayLocal()): { ok: boolean; lastCopy: string | null; reason: string | null }`.
 
 Fichier `<dir>/base/immo-AAAA-MM-JJ.db` : `VACUUM INTO` vers un temporaire, puis renommage (remplace celui du jour) ; rotation à 30 sur ce seul motif de nom. `ok` : stockage « ok », pas d'erreur, `lastCopy` ≥ veille. `reason` : « 2ᵉ sauvegarde non configurée », « Clé absente », « Cette clé contient la sauvegarde d'une autre base », « La dernière copie a échoué » ou « Copie trop ancienne ».
 

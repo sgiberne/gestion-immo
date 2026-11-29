@@ -1,5 +1,6 @@
 // Schéma de la base et migrations, exécutés à chaque démarrage. Toute évolution doit rester compatible
 // avec une base existante de l'utilisateur (voir les migrations conditionnelles ci-dessous).
+import { randomUUID } from "node:crypto";
 import { exec, row, rows, run, tx } from "./db";
 import { createProperty, findOrCreateCategory } from "./repository";
 import type { Kind } from "./validation";
@@ -58,7 +59,27 @@ export function migrate(): void {
       key   TEXT PRIMARY KEY,
       value TEXT NOT NULL
     );
+    -- Documents conservés (fichiers dans DOCUMENTS_DIR et sur la clé, chemin relatif rel_path)
+    CREATE TABLE IF NOT EXISTS documents (
+      id               TEXT PRIMARY KEY,
+      property_id      TEXT NOT NULL REFERENCES properties(id),
+      name             TEXT NOT NULL,
+      type             TEXT NOT NULL,
+      source           TEXT NOT NULL CHECK (source IN ('syndic','manuel')),
+      doc_date         TEXT NOT NULL,
+      added_date       TEXT NOT NULL,
+      rel_path         TEXT NOT NULL,
+      size             INTEGER NOT NULL,
+      external_id      TEXT UNIQUE,
+      expense_status   TEXT CHECK (expense_status IN ('created','existing','failed')),
+      expense_entry_id TEXT,
+      expense_cents    INTEGER,
+      expense_error    TEXT,
+      seen             INTEGER NOT NULL DEFAULT 1
+    );
   `);
+  // Identifiant de cette base : il protège la sauvegarde d'une clé contre une autre base.
+  run("INSERT OR IGNORE INTO external_state (key, value) VALUES ('db_id', ?)", randomUUID());
 
   // Colonnes ajoutées après coup
   if (!hasColumn("entries", "recurrence_id")) exec("ALTER TABLE entries ADD COLUMN recurrence_id TEXT");
