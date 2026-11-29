@@ -6,11 +6,12 @@ import { copyFileAtomic, isPresent, secondStorageState, writeFileAtomic, type Se
 import { backupPath, localPath, takenOnDisk } from "./storagePaths";
 import { HttpError } from "./validation";
 
+/** Examine la clé. Débranchée, cela peut bloquer le serveur (automontage) : une fois par synchronisation ou requête. */
 export const keyState = (): SecondStorage => secondStorageState(secondStorageDir, getState("db_id")!);
 
 /** Écrit le PDF sur le premier stockage et l'enregistre. Sans `await` : choix du chemin et écriture d'un bloc. */
-export function storeDocument(meta: Parameters<typeof insertDocument>[0], data: Buffer): StoredDocument {
-  const doc = insertDocument(meta, takenOnDisk(keyState() === "ok"));
+export function storeDocument(meta: Parameters<typeof insertDocument>[0], data: Buffer, keyOk: boolean): StoredDocument {
+  const doc = insertDocument(meta, takenOnDisk(keyOk));
   try {
     writeFileAtomic(localPath(doc.relPath), data);
   } catch (err) {

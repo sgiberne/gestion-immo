@@ -1,7 +1,7 @@
 // Étape « télécharger » : les PDF du site du syndic absents des deux stockages.
 import { row, rows, run } from "./db";
 import { getState, listDocuments, setState, updateDocument, type StoredDocument } from "./documentRepository";
-import { keyState, storeDocument } from "./documentStore";
+import { storeDocument } from "./documentStore";
 import type { SyncReport } from "./documentSync";
 import { userMessage } from "./errorMessage";
 import {
@@ -45,7 +45,7 @@ function seenFlag(externalId: string): number {
 }
 
 async function fetchOne(
-  session: Session, d: ExternalDocument, known: StoredDocument | undefined, propertyId: string,
+  session: Session, d: ExternalDocument, known: StoredDocument | undefined, propertyId: string, keyOk: boolean,
 ): Promise<void> {
   const data = await downloadExternalDocument(d.id, session);
   // à partir d'ici, plus d'await : chemin, écriture et enregistrement se font d'un bloc
@@ -57,11 +57,11 @@ async function fetchOne(
   storeDocument({
     propertyId, name: d.title, type: d.folder, source: "syndic", docDate: d.date, addedDate: todayLocal(),
     size: data.length, externalId: d.id, seen: seenFlag(d.id),
-  }, data);
+  }, data, keyOk);
 }
 
 /** Relève le site (une fois par jour, ou si `force`) et télécharge ce qui manque. */
-export async function downloadFromSyndic(report: SyncReport, force: boolean): Promise<void> {
+export async function downloadFromSyndic(report: SyncReport, force: boolean, keyOk: boolean): Promise<void> {
   if (!isExternalConfigured()) return;
   const propertyId = syndicPropertyId();
   if (!propertyId || (!force && getState("syndic_checked") === todayLocal())) return;
@@ -86,7 +86,6 @@ export async function downloadFromSyndic(report: SyncReport, force: boolean): Pr
   setState("last_check_error", null);
 
   const known = new Map(listDocuments().filter((d) => d.externalId).map((d) => [d.externalId!, d]));
-  const keyOk = keyState() === "ok";
   const wanted = listed.filter((d) => {
     const doc = known.get(d.id);
     return !doc || isMissing(doc, keyOk);
@@ -94,7 +93,7 @@ export async function downloadFromSyndic(report: SyncReport, force: boolean): Pr
   const failures: string[] = [];
   await mapPool(wanted, CONCURRENCY, async (d) => {
     try {
-      await fetchOne(session, d, known.get(d.id), propertyId);
+      await fetchOne(session, d, known.get(d.id), propertyId, keyOk);
       report.downloaded++;
     } catch (err) {
       const reason = userMessage(err);

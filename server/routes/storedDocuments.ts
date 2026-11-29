@@ -58,12 +58,13 @@ storedDocumentsRouter.post("/properties/:pid/documents", pdfBody, (req, res) => 
   if (!Buffer.isBuffer(data) || data.subarray(0, 5).toString("latin1") !== "%PDF-")
     throw new HttpError(400, "Ce fichier n'est pas un PDF.");
 
+  const keyOk = keyState() === "ok";
   const doc = storeDocument({
     propertyId: pid, name, type, source: "manuel", docDate: date, addedDate: todayLocal(),
     size: data.length, externalId: null, seen: 1,
-  }, data);
+  }, data, keyOk);
   let backup = false;
-  if (keyState() === "ok") {
+  if (keyOk) {
     try {
       backupDocument(doc);
       backup = true;
