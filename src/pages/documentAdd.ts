@@ -14,6 +14,22 @@ async function send(propertyId: string, file: File, fields: Record<string, strin
   throw new Error(msg ?? `Erreur serveur (${res.status})`);
 }
 
+export const typeOptions = (types: string[], selected: string): string =>
+  types.map((t) => `<option value="${escapeHtml(t)}" ${t === selected ? "selected" : ""}>${escapeHtml(t)}</option>`).join("");
+
+/** Si le type choisi (`previous`) n'existe plus, on le redemande : ne jamais en prendre un autre en silence. */
+export function addFormOptions(types: string[], previous: string | null): string {
+  // null : premier remplissage. "" : la liste est déjà sur « à choisir ».
+  const gone = previous !== null && !types.includes(previous);
+  return (gone ? '<option value="" selected disabled>— à choisir —</option>' : "") + typeOptions(types, previous ?? "");
+}
+
+/** Met à jour la liste des types du formulaire sans effacer la saisie en cours. */
+export function setTypeOptions(box: HTMLElement, types: string[]): void {
+  const select = $<HTMLSelectElement>(box, "#add-type");
+  select.innerHTML = addFormOptions(types, select.options.length ? select.value : null);
+}
+
 /** `box` ne doit être rempli qu'une fois par page ; `onAdded` reçoit la date du document et l'état de la 2ᵉ copie. */
 export function renderAddForm(
   box: HTMLElement, propertyId: string, types: DocumentList["types"], onAdded: (docDate: string, backedUp: boolean) => Promise<void>,
@@ -24,7 +40,7 @@ export function renderAddForm(
       <label>Fichier PDF <input id="add-file" type="file" accept="application/pdf,.pdf" required /></label>
       <label>Nom <input id="add-name" type="text" maxlength="80" required /></label>
       <label>Type
-        <select id="add-type">${types.map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("")}</select>
+        <select id="add-type" required></select>
       </label>
       <label>Date du document <input id="add-date" type="date" required value="${today()}" /></label>
       <div class="actions">
@@ -32,6 +48,7 @@ export function renderAddForm(
         <button type="button" class="ghost" id="add-cancel">Annuler</button>
       </div>
     </form>`;
+  setTypeOptions(box, types);
   const form = $<HTMLFormElement>(box, "#add-form");
   const fileInput = $<HTMLInputElement>(box, "#add-file");
   const nameInput = $<HTMLInputElement>(box, "#add-name");

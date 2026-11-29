@@ -107,3 +107,5 @@ td input.edit { width: 100%; box-sizing: border-box; }
 #db-status.alert { color: #b45309; font-weight: 600; }
 #db-status[hidden] { display: none; }
 tr.focus td { background: #fef3c7; }
+td select { padding: 4px 6px; font-size: .85rem; max-width: 240px; }
+#types h1 { font-size: 1.1rem; }

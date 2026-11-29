@@ -5,7 +5,8 @@ import { operationLink } from "../hash";
 import { current, state } from "../state";
 import type { DocumentList, DocumentRow, SyncReport } from "../types";
 import { $, escapeHtml, fmt, frDate, handler, today } from "../util";
-import { renderAddForm } from "./documentAdd";
+import { renderAddForm, setTypeOptions, typeOptions } from "./documentAdd";
+import { renderTypes } from "./documentTypes";
 
 const STORAGE_WARNINGS: Record<DocumentList["secondStorage"], string> = {
   ok: "",
@@ -29,10 +30,10 @@ function expenseCell(expense: DocumentRow["expense"]): string {
   return `<span class="error">⚠ ${escapeHtml(expense.error ?? "échec")}</span>`;
 }
 
-function rowHtml(d: DocumentRow): string {
+function rowHtml(d: DocumentRow, types: string[], pending?: string): string {
   return `<tr>
     <td>${frOrDash(d.docDate)}</td>
-    <td>${escapeHtml(d.type)}</td>
+    <td><select data-type="${escapeHtml(d.id)}" aria-label="Type" ${pending ? "disabled" : ""}>${typeOptions(types, pending ?? d.type)}</select></td>
     <td><a href="/api/documents/${encodeURIComponent(d.id)}/file" target="_blank" rel="noopener">${escapeHtml(d.name)}</a></td>
     <td>${d.source}</td>
     <td>${frDate(d.addedDate)}</td>
@@ -64,12 +65,14 @@ export async function renderDocuments(box: HTMLElement): Promise<void> {
       <div class="actions">
         <button type="button" id="sync">Synchroniser maintenant</button>
         <button type="button" id="show-add">Ajouter un document</button>
+        <button type="button" id="show-types">Types de documents</button>
       </div>
     </div>
     <div id="warnings"></div>
     <div id="syndic"></div>
     <div id="report"></div>
     <section class="card" id="add" hidden></section>
+    <div id="types" hidden></div>
     <section class="card">
       <div class="pager" id="pager"></div>
       <div class="table-scroll"><table>
@@ -98,6 +101,9 @@ export async function renderDocuments(box: HTMLElement): Promise<void> {
       : "";
   };
 
+  /** Types en cours d'application, par document : ces listes restent grisées sur le choix fait, même redessinées. */
+  const applying = new Map<string, string>();
+
   const drawList = (): void => {
     const years = yearsOf(data.documents);
     const year = pickYear(years, wanted, today().slice(0, 4));
@@ -116,7 +122,7 @@ export async function renderDocuments(box: HTMLElement): Promise<void> {
          <span class="muted">${shown.length} document(s)</span>`
       : "";
     $(box, "#rows").innerHTML = shown.length
-      ? shown.map(rowHtml).join("")
+      ? shown.map((d) => rowHtml(d, data.types, applying.get(d.id))).join("")
       : `<tr><td colspan="9" class="empty">Aucun document.</td></tr>`;
   };
 
@@ -127,6 +133,7 @@ export async function renderDocuments(box: HTMLElement): Promise<void> {
   const reload = async (): Promise<void> => {
     data = await api<DocumentList>(url);
     draw();
+    setTypeOptions($(box, "#add"), data.types);
   };
   /** La page ouverte vaut « vu » : la pastille du menu et le pied de page se mettent à jour. */
   const markSeen = async (): Promise<void> => {
@@ -153,9 +160,28 @@ export async function renderDocuments(box: HTMLElement): Promise<void> {
     $(box, "#report").innerHTML = `<p>Document ajouté${backedUp ? "." : " — 2ᵉ sauvegarde en attente."}</p>`;
     wanted = docDate.slice(0, 4);
     await reload();
+    await drawTypes();
     window.dispatchEvent(new Event("documents-changed"));
   });
   $(box, "#show-add").addEventListener("click", () => { $(box, "#add").hidden = false; });
+
+  const typesBox = $(box, "#types");
+  /** Redessine la liste des types (si elle est affichée) dans un élément neuf : elle y attache ses écouteurs. */
+  const drawTypes = async (): Promise<void> => {
+    if (typesBox.hidden) return;
+    // saisie en cours dans la liste (nouveau nom ou modification) : on n'y touche pas
+    if (typesBox.querySelector(".edit") || typesBox.querySelector<HTMLInputElement>(".add-form input")?.value) return;
+    const child = document.createElement("div");
+    typesBox.replaceChildren(child);
+    await attempt(() => renderTypes(child, async () => {
+      await reload();
+      window.dispatchEvent(new Event("documents-changed"));
+    }));
+  };
+  $(box, "#show-types").addEventListener("click", handler(async () => {
+    typesBox.hidden = !typesBox.hidden;
+    await drawTypes();
+  }));
 
   const syncButton = $<HTMLButtonElement>(box, "#sync");
   syncButton.addEventListener("click", handler(async () => {
@@ -166,6 +192,7 @@ export async function renderDocuments(box: HTMLElement): Promise<void> {
       $(box, "#report").innerHTML = reportHtml(report);
       await reload();
       await markSeen();
+      await drawTypes();
     } catch (err) {
       $(box, "#report").innerHTML = `<p class="error">${escapeHtml(err instanceof Error ? err.message : String(err))}</p>`;
     } finally {
@@ -199,7 +226,22 @@ export async function renderDocuments(box: HTMLElement): Promise<void> {
     await attempt(async () => {
       await api(`/api/documents/${encodeURIComponent(id)}`, "DELETE");
       await reload();
+      await drawTypes();
       window.dispatchEvent(new Event("documents-changed"));
     });
+  }));
+
+  $(box, "#rows").addEventListener("change", handler(async (ev) => {
+    const select = (ev.target as HTMLElement).closest<HTMLSelectElement>("select[data-type]");
+    if (!select) return;
+    const id = select.dataset.type ?? "";
+    applying.set(id, select.value);
+    select.disabled = true;
+    await attempt(() => api(`/api/documents/${encodeURIComponent(id)}`, "PUT", { type: select.value }));
+    await attempt(reload);
+    applying.delete(id);
+    drawList(); // en cas d'échec, la ligne revient au type enregistré
+    await drawTypes();
+    window.dispatchEvent(new Event("documents-changed"));
   }));
 }

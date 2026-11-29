@@ -11,7 +11,7 @@ Application personnelle de suivi du coût de logements : dépenses et rentrées,
 - Graphiques (histogramme et camemberts) sur la page d'accueil.
 - Export et import JSON (import en fusion, sans suppression).
 - Sauvegarde quotidienne automatique de la base (au démarrage et tant que le serveur tourne).
-- Documents de chaque logement (PDF) : liste par année, ajout manuel, téléchargement quotidien depuis le site du syndic.
+- Documents de chaque logement (PDF) : liste par année, ajout manuel, téléchargement quotidien depuis le site du syndic, types à votre main (renommer un type déplace les fichiers).
 - Double sauvegarde : documents et base sont copiés sur un second stockage (clé USB), avec alerte s'il manque.
 - Les appels de fonds du syndic créent automatiquement leur dépense.
 

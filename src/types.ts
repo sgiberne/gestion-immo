@@ -42,3 +42,4 @@ export interface DocumentList {
   lastCheckError: string | null;
 }
 export interface SyncReport { downloaded: number; restored: number; copied: number; expenses: number; errors: string[] }
+export interface DocumentType { id: string; name: string; documentCount: number }
