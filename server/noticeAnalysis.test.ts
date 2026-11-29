@@ -91,8 +91,7 @@ describe("analyzeHomeInsurance", () => {
 
   it("refuse une autre disposition ou un montant douteux", () => {
     for (const blocks of [
-      [due, amount("218,88 ¤")], [label, due], [label, due, item("218,88 ¤", 333, 540, 55)],
-      [label, due, amount("218,88 ¤"), item("12,00 ¤", 450, 566, 40)], [label, due, amount("218 ¤")],
+      [due, amount("218,88 ¤")], [label, due], [label, due, item("218,88 ¤", 333, 540, 55)], [label, due, amount("218 ¤")],
       [label, due, item("1", 495, 560, 6), amount("094,00 ¤")], [label, due, item("1", 495, 560, 6), amount("218,88 ¤")],
     ]) expect(() => analyzeHomeInsurance(blocks), blocks.map((b) => b.text).join("|")).toThrow(missing);
     expect(() => analyzeHomeInsurance([label, due, amount("0,00 ¤")])).toThrow("Le montant à payer est nul : aucune dépense.");
@@ -102,6 +101,15 @@ describe("analyzeHomeInsurance", () => {
     for (const dates of [[], [item("avant le 31/02/2026", 341, 555, 89)], [item("avant le 06/07/2026", 40, 555, 89)]])
       expect(() => analyzeHomeInsurance([label, ...dates, amount("218,88 ¤")]))
         .toThrow("La date « avant le » est introuvable dans ce PDF.");
+  });
+
+  it("refuse deux « Montant à payer » suivis chacun d'un montant", () => {
+    const second = [item("MONTANT À PAYER", 333, 200, 106), item("99,00 ¤", 503, 193, 55)];
+    const several = "Plusieurs montants à côté de « Montant à payer » : aucune dépense créée.";
+    expect(() => analyzeHomeInsurance([label, due, amount("218,88 ¤"), ...second])).toThrow(several);
+    expect(() => analyzeHomeInsurance([label, due, amount("218,88 ¤"), item("12,00 ¤", 450, 566, 40)])).toThrow(several);
+    // le terme répété sans montant à côté ne gêne pas
+    expect(analyzeHomeInsurance([second[0], label, due, amount("218,88 ¤")]).cents).toBe(21888);
   });
 
   it("refuse deux dates « avant le » sous le terme", () => {

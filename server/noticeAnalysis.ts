@@ -72,16 +72,19 @@ const BEFORE_DATE = /^\s*AVANT LE (\d{2})\/(\d{2})\/(\d{4})\s*$/;
 /** Écart de hauteur maximal, en points, entre le terme et le montant placé à sa droite. */
 const SAME_ROW = 12;
 
-/** Premier « Montant à payer » suivi à sa droite d'un montant, et d'un seul. */
+/** Le « Montant à payer » suivi à sa droite d'un montant, et d'un seul ; plusieurs candidats sont refusés. */
 function insuranceAmount(items: PdfItem[]): { label: PdfItem; cents: number } | null {
-  for (const label of items.filter((i) => INSURANCE_LABEL.test(norm(i.text)))) {
+  const candidates = items.filter((i) => INSURANCE_LABEL.test(norm(i.text))).flatMap((label) => {
     const beside = items.filter((i) => i.page === label.page && Math.abs(i.y - label.y) <= SAME_ROW &&
       i.x >= label.x + label.width && LOOKS_LIKE_AMOUNT.test(i.text));
-    if (!beside.length) continue;
-    const cents = beside.length === 1 && !isCut(beside[0], items) ? euros(beside[0].text) : null;
-    return cents === null ? null : { label, cents };
-  }
-  return null;
+    return beside.length ? [{ label, beside }] : [];
+  });
+  if (!candidates.length) return null;
+  if (candidates.length > 1 || candidates[0].beside.length > 1)
+    throw new HttpError(422, "Plusieurs montants à côté de « Montant à payer » : aucune dépense créée.");
+  const { label, beside: [amount] } = candidates[0];
+  const cents = isCut(amount, items) ? null : euros(amount.text);
+  return cents === null ? null : { label, cents };
 }
 
 /** Avis d'échéance d'assurance habitation : « Montant à payer » et « avant le JJ/MM/AAAA ». */
