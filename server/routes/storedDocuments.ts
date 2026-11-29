@@ -3,10 +3,10 @@ import express, { Router } from "express";
 import { secondStorageDir } from "../config";
 import { row, run } from "../db";
 import { databaseBackupStatus, snapshotDatabase } from "../dbSnapshot";
-import { DOCUMENT_TYPES } from "../documentPaths";
 import { getDocument, getState, listDocuments, setState, type StoredDocument } from "../documentRepository";
 import { backupDocument, keyState, removeDocument, storeDocument } from "../documentStore";
 import { runSync } from "../documentSync";
+import { listTypes } from "../documentTypes";
 import { isExternalConfigured } from "../externalSite";
 import { todayLocal } from "../recurrence";
 import { requireProperty } from "../repository";
@@ -40,7 +40,7 @@ storedDocumentsRouter.get("/properties/:pid/documents", (req, res) => {
   const secondStorage = keyState();
   res.json({
     documents: listDocuments(req.params.pid).map((d) => view(d, secondStorage === "ok")),
-    types: DOCUMENT_TYPES,
+    types: listTypes().map((t) => t.name),
     secondStorage,
     syndicPropertyId: syndicPropertyId(),
     syndicConfigured: isExternalConfigured(),
@@ -55,7 +55,7 @@ storedDocumentsRouter.post("/properties/:pid/documents", pdfBody, (req, res) => 
   requireProperty(pid);
   const name = cleanName(req.query.name);
   const { type, date } = req.query;
-  if (typeof type !== "string" || !DOCUMENT_TYPES.includes(type)) throw new HttpError(400, "Type de document inconnu.");
+  if (typeof type !== "string" || !listTypes().some((t) => t.name === type)) throw new HttpError(400, "Type de document inconnu.");
   if (!isDate(date)) throw new HttpError(400, "Date du document invalide.");
   const data: unknown = req.body;
   if (!Buffer.isBuffer(data) || data.subarray(0, 5).toString("latin1") !== "%PDF-")

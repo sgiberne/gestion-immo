@@ -2,6 +2,7 @@
 // avec une base existante de l'utilisateur (voir les migrations conditionnelles ci-dessous).
 import { randomUUID } from "node:crypto";
 import { exec, row, rows, run, tx } from "./db";
+import { DOCUMENT_TYPES, folderKey } from "./documentPaths";
 import { createProperty, findOrCreateCategory } from "./repository";
 import type { Kind } from "./validation";
 
@@ -78,6 +79,7 @@ export function migrate(): void {
       seen             INTEGER NOT NULL DEFAULT 1
     );
   `);
+  createDocumentTypes();
   // Identifiant de cette base : il protège la sauvegarde d'une clé contre une autre base.
   run("INSERT OR IGNORE INTO external_state (key, value) VALUES ('db_id', ?)", randomUUID());
 
@@ -90,6 +92,34 @@ export function migrate(): void {
 
   if (isLegacy) importLegacyEntries();
   if (!row("SELECT id FROM properties LIMIT 1")) createProperty("Mon logement", true);
+}
+
+/**
+ * Liste des types de documents. Les types d'origine ne sont créés qu'une fois (un type supprimé ne revient
+ * pas) ; un type porté par un document mais absent de la liste y est toujours ajouté.
+ */
+function createDocumentTypes(): void {
+  exec(`CREATE TABLE IF NOT EXISTS document_types (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, syndic_folder TEXT UNIQUE
+  )`);
+  const add = "INSERT OR IGNORE INTO document_types (id, name, syndic_folder) VALUES (?, ?, ?)";
+  tx(() => {
+    if (!row("SELECT value FROM external_state WHERE key = 'types_seeded'")) {
+      for (const name of DOCUMENT_TYPES) run(add, randomUUID(), name, name);
+      run("INSERT INTO external_state (key, value) VALUES ('types_seeded', '1')");
+    }
+    const missing = rows<{ type: string; fromSyndic: number }>(
+      `SELECT type, MAX(source = 'syndic') AS fromSyndic FROM documents
+       WHERE type NOT IN (SELECT name FROM document_types) GROUP BY type`,
+    );
+    for (const m of missing) {
+      const key = folderKey(m.type);
+      const same = rows<{ name: string }>("SELECT name FROM document_types").find((t) => folderKey(t.name) === key);
+      // écrit autrement qu'un type existant (même dossier) : ses documents le rejoignent, sans bouger
+      if (same) run("UPDATE documents SET type = ? WHERE type = ?", same.name, m.type);
+      else run(add, randomUUID(), m.type, m.fromSyndic ? m.type : null);
+    }
+  });
 }
 
 /** Rattache les opérations de l'ancienne table à un logement « Mon logement » et recrée leurs catégories. */

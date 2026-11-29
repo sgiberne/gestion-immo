@@ -24,7 +24,7 @@ export function renderAddForm(
       <label>Fichier PDF <input id="add-file" type="file" accept="application/pdf,.pdf" required /></label>
       <label>Nom <input id="add-name" type="text" maxlength="80" required /></label>
       <label>Type
-        <select id="add-type">${types.map((t) => `<option>${escapeHtml(t)}</option>`).join("")}</select>
+        <select id="add-type">${types.map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("")}</select>
       </label>
       <label>Date du document <input id="add-date" type="date" required value="${today()}" /></label>
       <div class="actions">

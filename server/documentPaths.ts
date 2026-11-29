@@ -5,7 +5,7 @@ const MAX_CHARS = 80;
 /** ext4 refuse un nom de plus de 255 octets : on garde de la place pour « (n).pdf ». */
 const MAX_BYTES = 240;
 
-/** Types proposés à l'ajout manuel : les noms des classeurs du syndic. */
+/** Types d'origine, créés une fois dans la liste : les noms des classeurs du syndic. */
 export const DOCUMENT_TYPES: readonly string[] = [
   "Assemblées Générales", "Règlement de copropriété", "Relevés des charges et produits",
 ];
@@ -21,6 +21,9 @@ export function safeSegment(s: string): string {
   // Ni point en tête (fichier caché) ni point final (FAT32). \s couvre aussi les espaces insécables.
   return name.replace(/^[.\s]+|[.\s]+$/g, "") || "document";
 }
+
+/** Deux noms de même clé désignent le même dossier (casse ignorée sur la clé et sur Mac). */
+export const folderKey = (name: string): string => safeSegment(name).toLowerCase();
 
 /** `{logement}/{année}/{type}/{nom}.pdf`, numéroté si un des chemins de `taken` porte déjà ce nom. */
 export function documentRelPath(property: string, docDate: string, type: string, name: string, taken: string[]): string {

@@ -3,6 +3,7 @@ import { row, rows, run } from "./db";
 import { getState, listDocuments, setState, updateDocument, type StoredDocument } from "./documentRepository";
 import { storeDocument } from "./documentStore";
 import type { SyncReport } from "./documentSync";
+import { typeForFolder } from "./documentTypes";
 import { userMessage } from "./errorMessage";
 import {
   connect, downloadExternalDocument, isExternalConfigured, listExternalDocuments,
@@ -55,7 +56,7 @@ async function fetchOne(
     return;
   }
   storeDocument({
-    propertyId, name: d.title, type: d.folder, source: "syndic", docDate: d.date, addedDate: todayLocal(),
+    propertyId, name: d.title, type: typeForFolder(d.folder), source: "syndic", docDate: d.date, addedDate: todayLocal(),
     size: data.length, externalId: d.id, seen: seenFlag(d.id),
   }, data, keyOk);
 }
