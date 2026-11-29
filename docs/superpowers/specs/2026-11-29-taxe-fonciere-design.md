@@ -69,7 +69,7 @@ Une nouvelle carte « Évolution par année », sous l'histogramme mensuel :
 ```
 
 - Une liste choisit la catégorie parmi celles qui ont des opérations dans le logement courant ; « Taxe foncière » par défaut, sinon la première. Le choix est gardé tant que l'application reste ouverte.
-- Une barre par année, avec son total : de la première à la dernière année ayant une opération de la catégorie (une année vide entre les deux s'affiche à 0).
+- Une barre par année, avec son total : de la première à la dernière année ayant une opération de la catégorie (une année vide entre les deux s'affiche à 0, sauf dans un trou de plus de 10 ans, signe d'une année mal saisie).
 - Dépenses et rentrées sont des barres séparées, aux couleurs habituelles, si la catégorie a les deux.
 - Seules les opérations saisies comptent : pas d'aperçu, et l'année en cours reste partielle. Le « Mois affiché » n'a pas d'effet sur cette carte.
 - Sans aucune opération : « Aucune opération. »

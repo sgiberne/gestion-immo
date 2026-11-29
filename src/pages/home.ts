@@ -3,6 +3,7 @@ import { attachTooltip, categorySlices, groupedBarChart, pieChart } from "../cha
 import { current } from "../state";
 import type { Entry, Kind } from "../types";
 import { $, escapeHtml, fmt, fmtSigned, today } from "../util";
+import { categoryNames, pickCategory, yearlyBars, yearlyTotals } from "../yearlyChart";
 
 interface Totals { expenses: number; income: number; net: number }
 
@@ -31,6 +32,8 @@ function monthlyValues(entries: Entry[], year: string, kind: Kind): number[] {
 }
 
 let homeMonth = today().slice(0, 7);
+/** Catégorie choisie pour « Évolution par année ». */
+let yearlyCategory: string | null = null;
 
 export async function renderHome(box: HTMLElement): Promise<void> {
   const property = current();
@@ -60,6 +63,13 @@ export async function renderHome(box: HTMLElement): Promise<void> {
       </div>
     </section>
     <section class="card" id="chart"><div id="chart-body"></div></section>
+    <section class="card">
+      <div class="head">
+        <h2>Évolution par année</h2>
+        <select id="yearly-category" aria-label="Catégorie"></select>
+      </div>
+      <div id="yearly-body"></div>
+    </section>
     <section class="card" id="forecast"><div id="forecast-body"></div></section>
     <section class="pies">
       <div class="card" id="pie-expenses"><div id="pie-expenses-body"></div></div>
@@ -90,6 +100,9 @@ export async function renderHome(box: HTMLElement): Promise<void> {
     const next = String(Number(year) + 1);
     const body = $(box, "#forecast-body");
     let projected: Entry[];
+    // pendant le chargement d'une autre année, ne pas laisser l'aperçu (ou l'erreur) de la précédente
+    if (body.dataset.year !== year) body.innerHTML = '<p class="muted">Chargement…</p>';
+    body.dataset.year = year;
     try {
       let pending = forecasts.get(next);
       if (!pending) {
@@ -98,6 +111,8 @@ export async function renderHome(box: HTMLElement): Promise<void> {
       }
       projected = await pending;
     } catch (err) {
+      forecasts.delete(next); // un échec passager n'est pas gardé : le prochain affichage réessaie
+      if (homeMonth.slice(0, 4) !== year) return; // année quittée entre-temps
       body.innerHTML = `<p class="error">${escapeHtml((err as Error).message)}</p>`;
       return;
     }
@@ -112,6 +127,22 @@ export async function renderHome(box: HTMLElement): Promise<void> {
         { name: "Rentrées", values: monthlyValues(all, next, "recette"), colorVar: "--income" },
       ])}`;
   };
+
+  // indépendante du mois affiché : dessinée à part
+  const categories = categoryNames(entries);
+  const categorySelect = $<HTMLSelectElement>(box, "#yearly-category");
+  const selected = pickCategory(categories, yearlyCategory);
+  categorySelect.hidden = !categories.length;
+  categorySelect.innerHTML = categories.map((c) =>
+    `<option value="${escapeHtml(c)}" ${c === selected ? "selected" : ""}>${escapeHtml(c)}</option>`).join("");
+  const drawYearly = (category: string | null): void => {
+    $(box, "#yearly-body").innerHTML = yearlyBars(category === null ? [] : yearlyTotals(entries, category));
+  };
+  categorySelect.addEventListener("change", () => {
+    yearlyCategory = categorySelect.value;
+    drawYearly(yearlyCategory);
+  });
+  drawYearly(selected);
 
   monthInput.addEventListener("change", update);
   attachTooltip($(box, "#chart"));
