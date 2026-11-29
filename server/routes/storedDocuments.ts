@@ -3,6 +3,7 @@ import express, { Router } from "express";
 import { secondStorageDir } from "../config";
 import { row, run } from "../db";
 import { databaseBackupStatus, snapshotDatabase } from "../dbSnapshot";
+import { moveToType } from "../documentMove";
 import { getDocument, getState, listDocuments, setState, type StoredDocument } from "../documentRepository";
 import { backupDocument, keyState, removeDocument, storeDocument } from "../documentStore";
 import { runSync } from "../documentSync";
@@ -106,6 +107,24 @@ storedDocumentsRouter.get("/documents/:id/file", (req, res, next) => {
   });
 });
 
+storedDocumentsRouter.put("/documents/syndic-property", (req, res) => {
+  const id = cleanId((req.body as { propertyId?: unknown } | undefined)?.propertyId);
+  requireProperty(id);
+  setState("syndic_property", id);
+  res.status(204).end();
+});
+
+storedDocumentsRouter.put("/documents/:id", (req, res) => {
+  const doc = requireDocument(req.params.id);
+  const type = (req.body as { type?: unknown } | undefined)?.type;
+  if (typeof type !== "string" || !listTypes().some((t) => t.name === type)) throw new HttpError(400, "Type de document inconnu.");
+  if (type !== doc.type) {
+    moveToType([doc], type);
+    snapshotDatabase(secondStorageDir);
+  }
+  res.status(204).end();
+});
+
 storedDocumentsRouter.delete("/documents/:id", (req, res) => {
   const doc = requireDocument(req.params.id);
   if (doc.source === "syndic") throw new HttpError(409, "Un document du syndic ne peut pas être supprimé.");
@@ -121,13 +140,6 @@ storedDocumentsRouter.delete("/documents/:id", (req, res) => {
 
 storedDocumentsRouter.post("/documents/sync", (_req, res, next) => {
   runSync({ force: true }).then((report) => res.json(report)).catch(next);
-});
-
-storedDocumentsRouter.put("/documents/syndic-property", (req, res) => {
-  const id = cleanId((req.body as { propertyId?: unknown } | undefined)?.propertyId);
-  requireProperty(id);
-  setState("syndic_property", id);
-  res.status(204).end();
 });
 
 /** Pour le menu et le pied de page : documents du syndic pas encore vus, et sauvegarde de la base. */

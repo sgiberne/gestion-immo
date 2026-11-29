@@ -54,6 +54,20 @@ export function removeTemporaries(dir: string): void {
   }
 }
 
+/** Force l'entrée de répertoire sur le disque (la clé ne journalise pas) ; sans effet là où c'est impossible. */
+function syncFolder(dir: string): void {
+  try {
+    const fd = fs.openSync(dir, "r");
+    try {
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    // certains systèmes de fichiers refusent : le contenu du fichier, lui, est déjà sur le disque
+  }
+}
+
 /** Produit un fichier sous un nom temporaire, le force sur le disque, puis le renomme. */
 function atomically(file: string, root: string | undefined, produce: (tmp: string) => void): void {
   makeParent(file, root);
@@ -68,6 +82,7 @@ function atomically(file: string, root: string | undefined, produce: (tmp: strin
       fs.closeSync(fd);
     }
     fs.renameSync(tmp, file);
+    syncFolder(path.dirname(file));
   } catch (err) {
     try {
       fs.rmSync(tmp, { force: true });

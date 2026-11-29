@@ -1,6 +1,6 @@
 // Étape « télécharger » : les PDF du site du syndic absents des deux stockages.
 import { row, rows, run } from "./db";
-import { getState, listDocuments, setState, updateDocument, type StoredDocument } from "./documentRepository";
+import { getDocument, getState, listDocuments, setState, updateDocument, type StoredDocument } from "./documentRepository";
 import { storeDocument } from "./documentStore";
 import type { SyncReport } from "./documentSync";
 import { typeForFolder } from "./documentTypes";
@@ -51,7 +51,8 @@ async function fetchOne(
   const data = await downloadExternalDocument(d.id, session);
   // à partir d'ici, plus d'await : chemin, écriture et enregistrement se font d'un bloc
   if (known) {
-    writeFileAtomic(localPath(known.relPath), data);
+    // relu : son type, donc son chemin, a pu changer pendant le téléchargement
+    writeFileAtomic(localPath(getDocument(known.id)!.relPath), data);
     updateDocument(known.id, { size: data.length });
     return;
   }

@@ -26,6 +26,8 @@ export interface FakeExtranet {
    * `lines` : texte du PDF ; null = le site renvoie autre chose qu'un PDF.
    */
   addDocument(id: number, title: string, date: string | null, lines?: string[] | null, folder?: number): void;
+  /** Retient le prochain téléchargement de ce document : `requested` quand il est demandé, `release` pour répondre. */
+  hold(id: number): { requested: Promise<void>; release(): void };
   /** Change le contenu d'un document déjà publié. */
   setLines(id: number, lines: string[]): void;
   stop(): Promise<void>;
@@ -39,6 +41,7 @@ interface FakeDoc { id: number; title: string; date_commit: string | null; mime_
  */
 export async function startFakeExtranet(options: { redirectLogin?: boolean; maxPageSize?: number } = {}): Promise<FakeExtranet> {
   const docs: FakeDoc[] = [...FAKE_DOCUMENTS];
+  const held = new Map<number, { arrived: () => void; released: Promise<void> }>();
   const server = http.createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://x");
     const json = (status: number, body: unknown, headers: Record<string, string> = {}) => {
@@ -79,8 +82,16 @@ export async function startFakeExtranet(options: { redirectLogin?: boolean; maxP
     if (dl) {
       const doc = docs.find((d) => d.id === Number(dl[1]));
       if (!doc) return json(404, {});
-      res.writeHead(200, { "content-type": "application/pdf" });
-      res.end(doc.lines === null ? "indisponible" : pdfWithLines(doc.lines ?? [doc.title, "MONTANT A REGLER : 485,40 EUR"]));
+      const answer = (): void => {
+        res.writeHead(200, { "content-type": "application/pdf" });
+        res.end(doc.lines === null ? "indisponible" : pdfWithLines(doc.lines ?? [doc.title, "MONTANT A REGLER : 485,40 EUR"]));
+      };
+      const pause = held.get(doc.id);
+      if (pause) {
+        held.delete(doc.id);
+        pause.arrived();
+        void pause.released.then(answer);
+      } else answer();
       return;
     }
     json(404, {});
@@ -90,6 +101,13 @@ export async function startFakeExtranet(options: { redirectLogin?: boolean; maxP
     url: `http://localhost:${(server.address() as AddressInfo).port}`,
     addDocument: (id, title, date, lines, folder = 11) =>
       void docs.push({ id, title, date_commit: date && `${date}T00:00:00+01:00`, mime_type: "application/pdf", folder, lines }),
+    hold: (id) => {
+      let arrived = (): void => {};
+      let release = (): void => {};
+      const requested = new Promise<void>((resolve) => { arrived = resolve; });
+      held.set(id, { arrived, released: new Promise<void>((resolve) => { release = resolve; }) });
+      return { requested, release: () => release() };
+    },
     setLines: (id, lines) => {
       const i = docs.findIndex((d) => d.id === id);
       docs[i] = { ...docs[i], lines }; // copie : FAKE_DOCUMENTS est partagé entre les tests

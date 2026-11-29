@@ -1,7 +1,7 @@
 // Étape « dépenses » : chaque appel de fonds du syndic crée sa dépense, une seule fois.
 import fs from "node:fs";
 import { row, tx } from "./db";
-import { listDocuments, updateDocument, type StoredDocument } from "./documentRepository";
+import { getDocument, listDocuments, updateDocument, type StoredDocument } from "./documentRepository";
 import type { SyncReport } from "./documentSync";
 import { userMessage } from "./errorMessage";
 import { analyzeFundCall, extractPdfText } from "./pdfAnalysis";
@@ -63,7 +63,9 @@ async function processFundCall(report: SyncReport, doc: StoredDocument): Promise
 /** Traite les appels de fonds pas encore traités. Un fichier absent le sera quand il sera revenu. */
 export async function createFundCallExpenses(report: SyncReport): Promise<void> {
   const pending = listDocuments().filter((d) => d.source === "syndic" && !d.expenseStatus && isFundCall(d.name));
-  for (const doc of pending) {
+  for (const { id } of pending) {
+    // relu : son type, donc son chemin, a pu changer pendant l'analyse du précédent
+    const doc = getDocument(id)!;
     if (!isPresent(localPath(doc.relPath), doc.size)) continue;
     try {
       await processFundCall(report, doc);

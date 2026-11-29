@@ -29,7 +29,7 @@ export const backupDocument = (doc: StoredDocument): void =>
  * Le fichier de la clé est-il la copie de ce document ? Le même chemin peut porter un autre document (base
  * restaurée…). Sans fichier local à comparer, la taille fait foi. Lève si la clé ne peut pas être lue.
  */
-function isOwnCopy(key: string, doc: StoredDocument): boolean {
+export function isOwnCopy(key: string, doc: StoredDocument): boolean {
   const stat = fs.statSync(key, { throwIfNoEntry: false });
   if (!stat?.isFile() || stat.size !== doc.size) return false;
   const local = localPath(doc.relPath);
