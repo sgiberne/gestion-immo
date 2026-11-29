@@ -4,7 +4,7 @@ import { secondStorageDir } from "../config";
 import { row, run } from "../db";
 import { databaseBackupStatus, snapshotDatabase } from "../dbSnapshot";
 import { moveToType } from "../documentMove";
-import { getDocument, getState, listDocuments, setState, type StoredDocument } from "../documentRepository";
+import { getDocument, getState, listDocuments, setState, updateDocument, type StoredDocument } from "../documentRepository";
 import { backupDocument, findSameContent, keyState, removeDocument, storeDocument } from "../documentStore";
 import { runSync } from "../documentSync";
 import { listTypes } from "../documentTypes";
@@ -35,6 +35,7 @@ function view(d: StoredDocument, keyOk: boolean) {
     local: isPresent(localPath(d.relPath), d.size),
     backup: keyOk && isPresent(backupPath(d.relPath), d.size),
     expense: expenseView(d),
+    printed: d.printed === 1,
   };
 }
 
@@ -162,6 +163,18 @@ storedDocumentsRouter.put("/documents/:id", (req, res) => {
     // seuls les documents ajoutés à la main sont verrouillés : ceux du syndic ne sont jamais des avis à traiter
     if (doc.source === "manuel") assertUnlockedTypeChange(doc.type, type);
     moveToType([doc], type);
+    snapshotDatabase(secondStorageDir);
+  }
+  res.status(204).end();
+});
+
+/** Coche « Imprimé » : aucun fichier n'est touché, la clé n'est donc pas exigée. */
+storedDocumentsRouter.put("/documents/:id/printed", (req, res) => {
+  const doc = requireDocument(req.params.id);
+  const printed = (req.body as { printed?: unknown } | undefined)?.printed;
+  if (typeof printed !== "boolean") throw new HttpError(400, "Valeur « imprimé » invalide.");
+  if (Number(printed) !== doc.printed) {
+    updateDocument(doc.id, { printed: Number(printed) });
     snapshotDatabase(secondStorageDir);
   }
   res.status(204).end();

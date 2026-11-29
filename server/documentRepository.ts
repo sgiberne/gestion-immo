@@ -13,13 +13,15 @@ export interface StoredDocument {
   expenseStatus: "created" | "existing" | "failed" | null;
   expenseEntryId: string | null; expenseCents: number | null; expenseError: string | null;
   seen: number;
+  /** 0/1, coché à la main. */
+  printed: number;
 }
 
 const COLUMNS: Record<keyof StoredDocument, string> = {
   id: "id", propertyId: "property_id", name: "name", type: "type", source: "source", docDate: "doc_date",
   addedDate: "added_date", relPath: "rel_path", size: "size", externalId: "external_id",
   expenseStatus: "expense_status", expenseEntryId: "expense_entry_id", expenseCents: "expense_cents",
-  expenseError: "expense_error", seen: "seen",
+  expenseError: "expense_error", seen: "seen", printed: "printed",
 };
 const SELECT = `SELECT ${Object.entries(COLUMNS).map(([key, col]) => `${col} AS ${key}`).join(", ")} FROM documents`;
 const ORDER = "ORDER BY doc_date DESC, name COLLATE NOCASE";
@@ -33,7 +35,7 @@ export const listDocuments = (propertyId?: string): StoredDocument[] =>
 export const getDocument = (id: string): StoredDocument | undefined => row<StoredDocument>(`${SELECT} WHERE id = ?`, id);
 
 type NewDocument = Omit<StoredDocument,
-  "id" | "relPath" | "expenseStatus" | "expenseEntryId" | "expenseCents" | "expenseError">;
+  "id" | "relPath" | "expenseStatus" | "expenseEntryId" | "expenseCents" | "expenseError" | "printed">;
 
 /**
  * Enregistre un document et fixe son chemin. Le fichier reste à écrire (supprimer la ligne si cela échoue).

@@ -114,7 +114,7 @@ Expected: FAIL (module introuvable).
 - [ ] **Step 3: Implémenter**
 
 - `documentPrinted.ts` : `printedCell`.
-- `documents.ts` : en-tête `<th>Imprimé</th>` et cellule entre « Dépense » et le bouton de suppression ; `colspan` 9 → 10. Une `Map<string, boolean>` des coches en cours, à côté de `applying`, passée à `rowHtml`. Dans l'écouteur `change` existant de `#rows` (ne pas en ajouter sur `box`), traiter `input[data-printed]` : noter la coche en cours, griser, `PUT …/printed` puis `reload` via `attempt`, retirer de la `Map`, `drawList()` (en cas d'échec la case revient à l'état enregistré). Ni `drawTypes` ni `documents-changed` : rien d'autre ne dépend de cet état.
+- `documents.ts` : en-tête `<th>Imprimé</th>` et cellule entre « Dépense » et le bouton de suppression ; `colspan` 9 → 10. Une `Map<string, boolean>` des coches en cours, à côté de `applying`, passée à `rowHtml`. Dans l'écouteur `change` existant de `#rows` (ne pas en ajouter sur `box`), traiter `input[data-printed]` : noter la coche en cours, griser, `PUT …/printed` puis `reload` via `attempt`, retirer de la `Map`, `drawList()` (en cas d'échec la case revient à l'état enregistré). Puis émettre `documents-changed` : la base est recopiée sur la clé, le pied de page doit se mettre à jour. Pas de `drawTypes`.
 - `README.md` : sur la ligne « Documents de chaque logement », mentionner la case « Imprimé » cochée à la main.
 - `CLAUDE.md` : ajouter `PUT /api/documents/:id/printed` à la liste des routes de `storedDocuments.ts` (état manuel, colonne `printed`, case : `src/pages/documentPrinted.ts`).
 

@@ -98,6 +98,8 @@ export function migrate(): void {
     exec("UPDATE recurrences SET month = CAST(substr(start_date, 6, 2) AS INTEGER) WHERE frequency = 'yearly'");
   }
 
+  if (!hasColumn("documents", "printed")) exec("ALTER TABLE documents ADD COLUMN printed INTEGER NOT NULL DEFAULT 0");
+
   if (isLegacy) importLegacyEntries();
   if (!row("SELECT id FROM properties LIMIT 1")) createProperty("Mon logement", true);
 }
