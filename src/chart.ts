@@ -58,63 +58,6 @@ export function groupedBarChart(title: string, year: string, series: Series[]): 
     </div>`;
 }
 
-// Couleurs des catégories : une couleur par catégorie (ordre alphabétique), identique d'un graphique à l'autre.
-// Au-delà de 8 catégories utilisées, les suivantes sont regroupées dans « Autres » (gris neutre).
-const PALETTE = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"];
-const OTHER_COLOR = "#9ca3af";
-
-export interface Slice { name: string; cents: number; color: string }
-
-/** Répartit des montants par catégorie en parts colorées (les plus grosses d'abord). */
-export function categorySlices(allCategories: string[], amounts: Map<string, number>): Slice[] {
-  const sorted = [...allCategories].sort((a, b) => a.localeCompare(b, "fr"));
-  const slices: Slice[] = [];
-  let other = 0;
-  for (const [name, cents] of amounts) {
-    if (cents <= 0) continue;
-    const i = sorted.indexOf(name);
-    if (i >= 0 && i < PALETTE.length) slices.push({ name, cents, color: PALETTE[i] });
-    else other += cents;
-  }
-  slices.sort((a, b) => b.cents - a.cents);
-  if (other > 0) slices.push({ name: "Autres", cents: other, color: OTHER_COLOR });
-  return slices;
-}
-
-const percent = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
-
-/** Camembert + légende (montant et pourcentage de chaque catégorie), avec infobulle. */
-export function pieChart(title: string, year: string, slices: Slice[], emptyText: string): string {
-  const total = slices.reduce((a, s) => a + s.cents, 0);
-  const heading = `<h2>${escapeHtml(title)} ${year}</h2>`;
-  if (!total) return `${heading}<p class="empty">${escapeHtml(emptyText)}</p>`;
-
-  const cx = 100, cy = 100, r = 96;
-  let angle = -Math.PI / 2;
-  let svg = "";
-  for (const s of slices) {
-    const frac = s.cents / total;
-    const tip = escapeHtml(`${s.name} : ${fmt(s.cents)} (${percent.format(frac * 100)} %)`);
-    if (slices.length === 1) {
-      svg += `<circle class="slice" cx="${cx}" cy="${cy}" r="${r}" fill="${s.color}" data-tip="${tip}"/>`;
-      break;
-    }
-    const next = angle + frac * 2 * Math.PI;
-    const [x0, y0] = [cx + r * Math.cos(angle), cy + r * Math.sin(angle)];
-    const [x1, y1] = [cx + r * Math.cos(next), cy + r * Math.sin(next)];
-    svg += `<path class="slice" fill="${s.color}" data-tip="${tip}" d="M${cx},${cy} L${x0},${y0} A${r},${r} 0 ${frac > 0.5 ? 1 : 0} 1 ${x1},${y1} Z"/>`;
-    angle = next;
-  }
-  const legend = slices
-    .map((s) => `<li><i class="swatch" style="background:${s.color}"></i><span>${escapeHtml(s.name)}</span><span class="legend-val">${fmt(s.cents)} · ${percent.format((s.cents / total) * 100)} %</span></li>`)
-    .join("");
-  return `${heading}
-    <div class="pie">
-      <svg class="pie-svg" viewBox="0 0 200 200" role="img" aria-label="${escapeHtml(title)} ${year} par catégorie">${svg}</svg>
-      <ul class="pie-legend">${legend}</ul>
-    </div>`;
-}
-
 /** Abscisse de l'infobulle : à droite du pointeur, ramenée dans le cadre. */
 export const tooltipLeft = (x: number, tipWidth: number, containerWidth: number): number =>
   Math.max(0, Math.min(x + 12, containerWidth - tipWidth));

@@ -6,7 +6,7 @@ dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; font-weig
 dt.strong, dd.strong { border-top: 1px solid var(--line); padding-top: 6px; }
 dt.strong { color: var(--ink); }
 
-#chart, #forecast, #pie-expenses, #pie-income { position: relative; }
+#chart, #forecast { position: relative; }
 .chart .head h2 { margin: 0; }
 .legend { display: flex; gap: 20px; flex-wrap: wrap; }
 .legend-item { display: inline-flex; align-items: center; gap: 6px; font-size: .9rem; }
@@ -27,7 +27,8 @@ dt.strong { color: var(--ink); }
 .col:hover .bar { filter: brightness(.88); }
 .month { padding-top: 6px; text-align: center; white-space: nowrap; }
 .month-initial { display: none; }
-@media (max-width: 599px) {
+.chart { container: chart / inline-size; }
+@container chart (max-width: 480px) {
   .month-long { display: none; }
   .month-initial { display: inline; }
 }
@@ -46,15 +47,30 @@ dt.strong { color: var(--ink); }
 .yearly-track { width: 100%; }
 .yearly-bar { height: 14px; border-radius: 0 4px 4px 0; }
 
-/* Camemberts */
-.pies { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 20px; margin-bottom: 20px; }
-.pies .card { margin-bottom: 0; }
-.pie { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
-.pie-svg { width: 200px; height: 200px; flex: none; }
-.slice { stroke: #fff; stroke-width: 2; }
-.slice:hover { opacity: .85; }
-.pie-legend { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 200px; display: grid; gap: 6px; }
-.pie-legend li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; font-size: .9rem; }
-.pie-legend li span:not(.legend-val) { min-width: 0; overflow-wrap: anywhere; }
-.legend-val { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
-@media (max-width: 520px) { .pies { grid-template-columns: 1fr; } }
+/* Accueil : titre du mois, chiffres clés, graphique et catégories côte à côte sur grand écran */
+.home-head { margin-bottom: 16px; }
+.home-head h1 { margin: 0; }
+.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
+.kpi { container-type: inline-size; display: flex; flex-direction: column; gap: 4px; margin: 0; min-width: 0; }
+.kpi small { font-size: .85rem; font-weight: 600; color: var(--muted); }
+/* un montant à six chiffres rétrécit avec sa carte au lieu d'en sortir */
+.kpi b { font-size: min(1.75rem, 11cqw); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kpi em { font-style: normal; font-size: .85rem; color: var(--muted); }
+.home-split { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 20px; }
+.home-split > * { min-width: 0; }
+@media (min-width: 1000px) { .home-split { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; } }
+@media (max-width: 599px) {
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .kpi.hero { grid-column: 1 / -1; }
+}
+
+/* Barres par catégorie */
+.cat-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.cat-bars li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: .9rem; }
+.cat-name { min-width: 0; overflow-wrap: anywhere; }
+.cat-value { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cat-track { flex-basis: 100%; height: 8px; border-radius: 4px; background: var(--acc-soft); }
+.cat-track i { display: block; height: 100%; min-width: 2px; border-radius: 4px; background: var(--acc); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.cat-track { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+#forecast .chart { margin-top: 18px; }

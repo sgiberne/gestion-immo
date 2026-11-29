@@ -15,6 +15,8 @@ button.danger { color: #b91c1c; }
 button.danger:hover { background: #fef2f2; }
 .btn { display: inline-flex; align-items: center; justify-content: center; padding: 6px 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: .85rem; font-weight: 600; color: var(--ink); text-decoration: none; cursor: pointer; background: #fff; flex-direction: row; }
 .btn:hover { background: var(--bg); }
+.btn.primary { background: var(--acc); border-color: var(--acc); color: #fff; }
+.btn.primary:hover { background: #1e40af; }
 .inline-fields { display: flex; gap: 6px; }
 .inline-fields input { width: 5rem; }
 .inline-fields select { flex: 1; min-width: 0; }

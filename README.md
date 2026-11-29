@@ -8,7 +8,7 @@ Application personnelle de suivi du coût de logements : dépenses et rentrées,
 - Saisie des dépenses et des rentrées ; le solde est calculé (rentrées − dépenses).
 - Opérations récurrentes (mensuelles, trimestrielles, annuelles) générées automatiquement jusqu'à aujourd'hui.
 - Aperçu des opérations récurrentes de l'année suivante, sans rien écrire.
-- Graphiques (histogramme et camemberts) sur la page d'accueil, et évolution d'une catégorie année par année.
+- Accueil : solde de l'année et montants du mois, histogramme mensuel, barres par catégorie, dernières opérations et évolution d'une catégorie année par année.
 - Export et import JSON (import en fusion, sans suppression).
 - Sauvegarde quotidienne automatique de la base (au démarrage et tant que le serveur tourne).
 - Documents de chaque logement (PDF) : liste par année, case « Imprimé » à cocher à la main, ajout manuel, téléchargement quotidien depuis le site du syndic de chaque logement, types à votre main (renommer un type déplace les fichiers).
