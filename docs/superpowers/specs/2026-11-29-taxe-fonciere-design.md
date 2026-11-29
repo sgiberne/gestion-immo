@@ -2,14 +2,15 @@
 
 ## Intention
 
-Quand un avis de taxes foncières est ajouté à la main, l'application lit la somme à payer et crée la dépense, comme pour les appels de fonds. L'avis remplace la règle récurrente « Taxe foncière » comme source de ces dépenses.
+Quand un avis de taxes foncières est ajouté à la main, l'application lit la somme à payer et crée la dépense, comme pour les appels de fonds. L'avis remplace la règle récurrente « Taxe foncière » comme source de ces dépenses ; l'utilisateur supprime lui-même cette règle, une fois.
 
 La page d'accueil montre en plus l'évolution des montants d'une année à l'autre.
 
 ## Objectifs et limites
 
 - Un document **ajouté à la main**, de type « Avis de taxes foncières », crée sa dépense sans autre action.
-- La règle récurrente « Taxe foncière » du logement est supprimée.
+- Ajouter deux fois le même document donne un seul document et une seule opération.
+- **L'application ne touche pas aux règles récurrentes** : l'utilisateur supprime la règle « Taxe foncière » depuis la page des opérations récurrentes.
 - **Aucune opération n'est supprimée par l'application** : l'utilisateur s'en charge.
 - Le type « Avis de taxes foncières » ne peut pas être modifié, ni celui d'un document de ce type, et l'interface dit pourquoi.
 - La page d'accueil montre les montants d'une catégorie année par année.
@@ -32,23 +33,27 @@ La page d'accueil montre en plus l'évolution des montants d'une année à l'aut
 
 **Dépense** : logement du document, catégorie « Taxe foncière » (créée au besoin), date limite de paiement, montant lu, libellé = nom du document.
 
-**Déjà saisie** : même règle que les appels de fonds. Une dépense de même logement, catégorie, date et montant, qu'aucun document ne référence, est rattachée au document au lieu d'en créer une seconde. Une dépense supprimée ensuite n'est pas recréée.
+**Déjà saisie** : une dépense de même logement, catégorie, date et montant est rattachée au document au lieu d'en créer une seconde. Une dépense supprimée ensuite n'est pas recréée.
 
-**Règle récurrente** : après une dépense créée ou rattachée, dans la même transaction, toutes les règles de **dépense** de la catégorie « Taxe foncière » de ce logement sont supprimées. Leurs opérations restent.
-
-**Échec** (PDF illisible, montant ou date introuvables, montant nul) : le document affiche la raison ; ni dépense ni suppression de règle.
+**Échec** (PDF illisible, montant ou date introuvables, montant nul) : le document affiche la raison ; aucune dépense.
 
 **Type protégé** : « Avis de taxes foncières » ne peut être ni renommé ni supprimé (refus du serveur et boutons désactivés). Il est créé au démarrage s'il manque. Sous la liste des types :
 
-> « Avis de taxes foncières » ne peut être ni renommé ni supprimé : l'application reconnaît les avis à ce nom pour créer la dépense à partir de la « Somme à payer » et supprimer la règle récurrente « Taxe foncière ».
+> « Avis de taxes foncières » ne peut être ni renommé ni supprimé : l'application reconnaît les avis à ce nom pour créer la dépense à partir de la « Somme à payer ».
 
 **Type des documents verrouillé** :
 - le type d'un document « Avis de taxes foncières » ne peut pas être changé : sur la page Documents, un texte remplace la liste déroulante, avec la même explication au survol et sous la liste des types ;
-- aucun autre document ne peut passer à ce type : il n'est proposé qu'à l'ajout. Sinon un clic par erreur serait sans retour et supprimerait la règle ;
+- aucun autre document ne peut passer à ce type : il n'est proposé qu'à l'ajout. Sinon un clic par erreur serait sans retour ;
 - le serveur refuse les deux cas ;
 - les autres types restent modifiables comme aujourd'hui.
 
-Un avis ajouté par erreur se corrige en le supprimant puis en rajoutant le fichier. Sa dépense reste dans les opérations et la règle supprimée ne revient pas.
+Un avis ajouté par erreur se corrige en le supprimant puis en rajoutant le fichier. Sa dépense reste dans les opérations.
+
+## Même document ajouté deux fois
+
+- À l'ajout manuel, quel que soit le type : si un document du même logement a exactement le même contenu, l'ajout est refusé avec « Ce document est déjà présent : « nom ». ». Rien n'est écrit.
+- Pour les avis : une dépense de même logement, catégorie « Taxe foncière », date et montant est rattachée même si un autre avis la référence déjà. Un avis retéléchargé, au contenu légèrement différent, donne donc un second document mais pas de seconde opération.
+- Les appels de fonds ne changent pas.
 
 ## Évolution par année (page d'accueil)
 
@@ -80,8 +85,8 @@ Une nouvelle carte « Évolution par année », sous l'histogramme mensuel :
 
 ## Conséquences acceptées
 
-- Sans règle, l'aperçu de l'année suivante n'affiche plus la taxe foncière avant l'ajout de son avis.
-- Une règle « Taxe foncière » recréée à la main sera supprimée à l'avis suivant.
+- Une fois la règle supprimée, l'aperçu de l'année suivante n'affiche plus la taxe foncière avant l'ajout de son avis.
+- Tant qu'elle existe, la règle ajoute sa propre opération à côté de celle d'un avis dont le montant ou la date diffère.
 - Le graphique de la taxe foncière n'aura qu'une barre tant que les anciens avis ou opérations ne sont pas ajoutés.
 
 ## Laissé à la réalisation

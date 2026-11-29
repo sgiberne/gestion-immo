@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Un avis de taxes foncières ajouté à la main crée sa dépense et supprime la règle récurrente ; l'accueil montre les montants d'une catégorie année par année.
+**Goal:** Un avis de taxes foncières ajouté à la main crée sa dépense ; un même document n'est pas ajouté deux fois ; l'accueil montre les montants d'une catégorie année par année.
 
 **Architecture:** La création de dépense à partir d'un document, aujourd'hui dans `fundCallExpenses.ts`, passe dans un module partagé ; un second module traite les avis, à l'ajout et à chaque synchronisation. Le type « Avis de taxes foncières » est verrouillé côté serveur. Le graphique annuel est un module de fonctions pures côté client.
 
@@ -14,18 +14,18 @@
 
 - Interface et messages d'erreur en français ; montants en centimes ; dates `AAAA-MM-JJ`.
 - Type : exactement `Avis de taxes foncières` ; catégorie : exactement `Taxe foncière`.
-- Texte d'explication, verbatim : `« Avis de taxes foncières » ne peut être ni renommé ni supprimé : l'application reconnaît les avis à ce nom pour créer la dépense à partir de la « Somme à payer » et supprimer la règle récurrente « Taxe foncière ».`
-- L'application ne supprime **aucune opération**.
+- Texte d'explication, verbatim : `« Avis de taxes foncières » ne peut être ni renommé ni supprimé : l'application reconnaît les avis à ce nom pour créer la dépense à partir de la « Somme à payer ».`
+- L'application ne supprime **aucune opération** et ne touche à **aucune règle récurrente**.
 - Base existante compatible ; les tests ne touchent jamais `data/` et ne dépendent pas de la date du jour ; aucun PDF réel dans le dépôt.
 - Fichiers d'environ 300 lignes au plus ; aucune nouvelle dépendance.
 - Avant chaque commit : `/code-review` jusqu'à aucun retour, puis `npx tsc`, `npm run lint`, `npm test` verts. Message terminé par `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`.
 
 ## Review Focus
 
-1. Avis supprimé puis rajouté : une seule dépense, pas deux (tâche 2).
-2. Avis illisible : le document est ajouté quand même, la règle reste (tâche 2).
+1. Même avis ajouté deux fois, ou supprimé puis rajouté : une seule dépense (tâche 2).
+2. Avis illisible : le document est ajouté quand même, sans dépense (tâche 2).
 3. Montant à cinq chiffres ou sur la même ligne que « Somme à payer » : lu en entier (tâche 2).
-4. Règle d'un autre logement, ou règle de rentrée de la même catégorie : conservée (tâche 2).
+4. Même fichier pour un autre logement : accepté ; fichier de même taille mais différent : accepté (tâche 2).
 5. Base où le type est écrit avec une autre casse : un seul type après démarrage, ses documents le suivent (tâche 1).
 
 Non testé, à garder à la relecture : un avis supprimé pendant son analyse ne doit ni planter ni créer de dépense (garde dans `recordExpense` et dans la boucle).
@@ -103,20 +103,20 @@ expect(typeCell({ id: "d", type: types[0] }, types, locked, types[0])).toContain
 
 ---
 
-### Task 2: Dépense automatique et suppression de la règle
+### Task 2: Dépense automatique et refus des doublons
 
 **Files:**
 - Create: `server/documentExpense.ts` (commun), `server/taxNoticeExpenses.ts`
-- Modify: `server/fundCallExpenses.ts`, `server/pdfAnalysis.ts`, `server/recurrenceService.ts`, `server/routes/recurrences.ts`, `server/documentSync.ts`, `server/routes/storedDocuments.ts`, `server/fixtures/data.ts` (`pdfWithLines`), `README.md`, `CLAUDE.md`
+- Modify: `server/fundCallExpenses.ts`, `server/pdfAnalysis.ts`, `server/documentStore.ts`, `server/documentSync.ts`, `server/routes/storedDocuments.ts`, `server/fixtures/data.ts` (`pdfWithLines`), `README.md`, `CLAUDE.md`
 - Test: `server/pdfAnalysis.test.ts`, `server/api.taxNotices.test.ts`
 
 **Interfaces:**
 - Consumes: `TAX_NOTICE_TYPE`, `TAX_CATEGORY` (tâche 1).
 - Produces :
   - `analyzeTaxNotice(lines: string[]): { cents: number; date: string }` (`pdfAnalysis.ts`, lève `HttpError(422, …)`).
-  - `documentExpense.ts` : `type ExpenseReport = Pick<SyncReport, "expenses" | "errors">` ; `readPdfLines(pdf: Buffer): Promise<string[]>` ; `recordExpense(docId: string, e: { category: string; date: string; cents: number }, afterRecord?: (doc: StoredDocument) => void): boolean` (vrai si une dépense est créée) ; `processDocuments(report: ExpenseReport, ids: string[], process: (doc: StoredDocument) => Promise<boolean>): Promise<void>`.
+  - `documentExpense.ts` : `type ExpenseReport = Pick<SyncReport, "expenses" | "errors">` ; `readPdfLines(pdf: Buffer): Promise<string[]>` ; `recordExpense(docId: string, e: { category: string; date: string; cents: number }, options?: { shared?: boolean }): boolean` (vrai si une dépense est créée ; `shared` rattache aussi une dépense qu'un autre document référence) ; `processDocuments(report: ExpenseReport, ids: string[], process: (doc: StoredDocument) => Promise<boolean>): Promise<void>`.
   - `createTaxNoticeExpenses(report: ExpenseReport, onlyId?: string): Promise<void>`.
-  - `deleteRule(id: string): void` (`recurrenceService.ts`, sans transaction propre).
+  - `findSameContent(propertyId: string, data: Buffer): StoredDocument | undefined` (`documentStore.ts`).
 
 - [ ] **Step 1: Fixture** — `pdfWithLines` accepte accents et « € » : police avec `/Encoding /WinAnsiEncoding`, « € » écrit `\x80`. Adapter son commentaire.
 
@@ -137,18 +137,21 @@ expect(() => analyzeTaxNotice(["Somme à payer", "10,00 €", "Date limite de pa
 
 - [ ] **Step 3: Tests d'API qui échouent** (`api.taxNotices.test.ts`, avec `withStorages`)
 
-Données : `const body = pdfWithLines(notice("1 094,00 €"))` ; règle `api.addRule(pid, { kind: "depense", startDate: \`${NEXT_YEAR}-01-01\`, endDate: null }, "Taxe foncière")`.
+Données : `const body = pdfWithLines(notice("1 094,00 €"))` ; `other = pdfWithLines([...notice("1 094,00 €"), "copie"])`.
 
 | Test | Attendu |
 |---|---|
-| ajout d'un avis, avec la règle | juste après le `POST` (201), sans synchroniser : une opération `["2026-10-15", "Taxe foncière", "Avis", 109400]` de type `depense` ; document `expense.status` `created` ; `rules(pid)` vide ; `sync` rend `expenses: 0` |
-| dépense identique déjà saisie (`addEntry` avec `kind`, `date`, `cents`) | une seule opération, statut `existing`, règle supprimée |
-| avis supprimé puis rajouté | une seule opération, statut `existing` |
-| autres règles : même catégorie en `recette`, et « Taxe foncière » d'un second logement (`api.property`) | les deux subsistent |
-| règle ayant déjà créé des opérations (terminée dans le passé) | la règle part, ses opérations restent |
-| avis illisible (`Buffer.from("%PDF-1.4 cassé")`) | `POST` 201, statut `failed`, aucune opération, règle conservée |
-| même PDF sous le type « Assemblées Générales » | aucune opération, règle conservée |
-| avis présent avant la mise à jour : `CREATE TRIGGER panne BEFORE INSERT ON entries …` (comme dans `api.fundCalls.test.ts`), ajout, suppression du trigger, `sync` | à l'ajout : 201, `expense` nul, règle conservée ; après `sync` : `expenses: 1` |
+| ajout d'un avis | juste après le `POST` (201), sans synchroniser : une opération `["2026-10-15", "Taxe foncière", "Avis", 109400]` de type `depense` ; document `expense.status` `created` ; `sync` rend `expenses: 0` |
+| dépense identique déjà saisie (`addEntry` avec `kind`, `date`, `cents`) | une seule opération, statut `existing` |
+| même fichier ajouté deux fois (nom et date différents au second) | second `POST` : 409, « Ce document est déjà présent : « Avis ». » ; un document, une opération, un seul fichier sur chaque stockage |
+| même fichier sous un autre type | 409 aussi |
+| même fichier pour un second logement ; fichier de même taille au contenu différent | 201 |
+| avis supprimé puis rajouté | 201, une seule opération, statut `existing` |
+| `body` puis `other` | deux documents, une seule opération, second statut `existing` |
+| une règle « Taxe foncière » existe | toujours là après l'ajout |
+| avis illisible (`Buffer.from("%PDF-1.4 cassé")`) | `POST` 201, statut `failed`, aucune opération |
+| même PDF sous le type « Assemblées Générales » | aucune opération |
+| avis présent avant la mise à jour : `CREATE TRIGGER panne BEFORE INSERT ON entries …` (comme dans `api.fundCalls.test.ts`), ajout, suppression du trigger, `sync` | à l'ajout : 201, `expense` nul ; après `sync` : `expenses: 1` |
 | deux `sync` simultanés après la même panne | une seule opération |
 
 - [ ] **Step 4:** `npx vitest run server/pdfAnalysis.test.ts server/api.taxNotices.test.ts` → échec.
@@ -156,12 +159,13 @@ Données : `const body = pdfWithLines(notice("1 094,00 €"))` ; règle `api.add
 - [ ] **Step 5: Analyse** — `analyzeTaxNotice` : comparer sur le texte normalisé (`norm`). Montant : pour chaque ligne contenant `SOMME A PAYER`, chercher dans le reste de la ligne puis les 6 suivantes le premier montant `1 234,56 €` (« € » obligatoire). Date : `DATE LIMITE DE PAIEMENT : JJ/MM/AAAA`, validée par `isDate`.
 
 - [ ] **Step 6: Module commun** — déplacer dans `documentExpense.ts` la lecture du PDF, `recordExpense`, `recordFailure` et la boucle de `fundCallExpenses.ts`, sans changer le comportement des appels de fonds (libellé `doc.name.slice(0, 80)`). Deux gardes nouvelles, car l'ajout et la synchronisation peuvent se croiser pendant l'analyse :
-  - `recordExpense` relit le document **dans** la transaction et ne fait rien s'il a disparu ou a déjà un `expenseStatus` ; `afterRecord` s'exécute dans cette même transaction ;
+  - `recordExpense` relit le document **dans** la transaction et ne fait rien s'il a disparu ou a déjà un `expenseStatus` ;
   - la boucle et `recordFailure` ignorent un document disparu ou déjà traité.
 
-- [ ] **Step 7: Avis** — `taxNoticeExpenses.ts` : documents `source === "manuel"`, `type === TAX_NOTICE_TYPE`, sans `expenseStatus`. `afterRecord` supprime par `deleteRule` les règles `kind = 'depense'` de la catégorie du logement. `deleteRule` reprend les deux requêtes de la route `DELETE /recurrences/:id`, qui l'appelle désormais dans son `tx`.
+- [ ] **Step 7: Avis** — `taxNoticeExpenses.ts` : documents `source === "manuel"`, `type === TAX_NOTICE_TYPE`, sans `expenseStatus`. Appeler `recordExpense` avec `shared: true` ; les appels de fonds gardent leur règle (dépense non référencée).
 
-- [ ] **Step 8: Déclenchements**
+- [ ] **Step 8: Doublons et déclenchements**
+  - `findSameContent` : parmi les documents du logement de même `size`, celui dont le fichier (local, sinon sur la clé si `keyState()` vaut `ok`) a les mêmes octets. `POST` l'appelle avant `storeDocument` : `HttpError(409, "Ce document est déjà présent : « <nom> ».")`. Le formulaire affiche déjà le message d'erreur.
   - `documentSync.ts` : appeler `createTaxNoticeExpenses(report)` après les appels de fonds.
   - `POST /properties/:pid/documents` : après la copie sur la clé, `await createTaxNoticeExpenses(report, doc.id)` puis la copie de la base ; le gestionnaire devient asynchrone (erreurs passées à `next`). Un échec du traitement est journalisé (`console.warn`) et la réponse reste 201 `{ id, backup }`.
 
@@ -169,7 +173,7 @@ Données : `const body = pdfWithLines(notice("1 094,00 €"))` ; règle `api.add
 
 - [ ] **Step 10: Contrôle sur le vrai avis** (lecture seule, rien à commiter) : script jetable dans le dossier temporaire qui passe `data/documents/Boulevard de tassigny/2026/Avis de taxes foncières/Avis_de_taxes_foncieres_2026.pdf` à `extractPdfText` puis `analyzeTaxNotice`. Attendu : `{ cents: 109400, date: "2026-10-15" }`.
 
-- [ ] **Step 11: Documentation** — README (fonctionnalités) : la dépense des avis, la suppression de la règle, le type verrouillé. CLAUDE.md : les nouveaux modules et une puce « Avis de taxes foncières » à côté de « Appels de fonds ».
+- [ ] **Step 11: Documentation** — README (fonctionnalités) : la dépense des avis (supprimer à la main l'ancienne règle « Taxe foncière »), le refus des doublons, le type verrouillé. CLAUDE.md : les nouveaux modules et une puce « Avis de taxes foncières » à côté de « Appels de fonds ».
 
 - [ ] **Step 12: Commit** (après `/code-review`) : `Documents : dépense automatique des avis de taxes foncières`
 
