@@ -4,7 +4,7 @@ import { secondStorageDir } from "../config";
 import { row, run } from "../db";
 import { databaseBackupStatus, snapshotDatabase } from "../dbSnapshot";
 import { moveToType } from "../documentMove";
-import { getDocument, getState, listDocuments, setState, updateDocument, type StoredDocument } from "../documentRepository";
+import { getDocument, listDocuments, updateDocument, type StoredDocument } from "../documentRepository";
 import { backupDocument, findSameContent, keyState, removeDocument, storeDocument } from "../documentStore";
 import { runSync } from "../documentSync";
 import { listTypes } from "../documentTypes";
@@ -12,10 +12,12 @@ import { todayLocal } from "../recurrence";
 import { requireProperty } from "../repository";
 import { isPresent } from "../storage";
 import { backupPath, localPath } from "../storagePaths";
-import { legacyAccess, syndicPropertyId } from "../syndicDownload";
+import { assignedSyndic } from "../syndicAssignment";
+import { lastCheckError } from "../syndicDownload";
+import { findSyndic, nameOfOrigin, readSyndics, type SyndicConfig } from "../syndics";
 import { createNoticeExpenses } from "../noticeExpenses";
 import { noticeKindOf } from "../noticeTypes";
-import { cleanId, cleanName, HttpError, isDate } from "../validation";
+import { cleanName, HttpError, isDate } from "../validation";
 
 export const storedDocumentsRouter = Router();
 
@@ -28,9 +30,10 @@ function expenseView(d: StoredDocument) {
   };
 }
 
-function view(d: StoredDocument, keyOk: boolean) {
+function view(d: StoredDocument, keyOk: boolean, config: SyndicConfig, assigned: string | null) {
   return {
     id: d.id, name: d.name, type: d.type, source: d.source, docDate: d.docDate, addedDate: d.addedDate,
+    syndicName: d.origin ? nameOfOrigin(d.origin, config, assigned) : null,
     local: isPresent(localPath(d.relPath), d.size),
     backup: keyOk && isPresent(backupPath(d.relPath), d.size),
     expense: expenseView(d),
@@ -42,8 +45,10 @@ storedDocumentsRouter.get("/properties/:pid/documents", (req, res) => {
   requireProperty(req.params.pid);
   const secondStorage = keyState();
   const types = listTypes().map((t) => t.name);
+  const config = readSyndics();
+  const syndic = assignedSyndic(req.params.pid);
   res.json({
-    documents: listDocuments(req.params.pid).map((d) => view(d, secondStorage === "ok")),
+    documents: listDocuments(req.params.pid).map((d) => view(d, secondStorage === "ok", config, syndic)),
     types,
     // les noms tels qu'écrits dans la base ; ces types existent toujours
     lockedTypes: types.flatMap((name) => {
@@ -51,9 +56,9 @@ storedDocumentsRouter.get("/properties/:pid/documents", (req, res) => {
       return kind ? [{ name, reason: kind.reason }] : [];
     }),
     secondStorage,
-    syndicPropertyId: syndicPropertyId(),
-    syndicConfigured: !!legacyAccess(),
-    lastCheckError: getState("last_check_error") ?? null,
+    syndic,
+    syndicMissing: syndic !== null && !findSyndic(syndic, config),
+    lastCheckError: lastCheckError(req.params.pid),
   });
 });
 
@@ -138,13 +143,6 @@ storedDocumentsRouter.get("/documents/:id/file", (req, res, next) => {
     res.type("json"); // les en-têtes du PDF ne valent plus pour le message d'erreur
     next(err);
   });
-});
-
-storedDocumentsRouter.put("/documents/syndic-property", (req, res) => {
-  const id = cleanId((req.body as { propertyId?: unknown } | undefined)?.propertyId);
-  requireProperty(id);
-  setState("syndic_property", id);
-  res.status(204).end();
 });
 
 function assertUnlockedTypeChange(from: string, to: string): void {

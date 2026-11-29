@@ -4,6 +4,7 @@ import { processDocuments, readPdfLines, recordExpense, type ExpenseReport } fro
 import { listDocuments, type StoredDocument } from "./documentRepository";
 import { analyzeFundCall } from "./pdfAnalysis";
 import { localPath } from "./storagePaths";
+import { typeOfOrigin } from "./syndics";
 import { HttpError } from "./validation";
 
 const FUND_CALL_CATEGORY = "Appel de fonds";
@@ -16,6 +17,8 @@ async function processFundCall(doc: StoredDocument): Promise<boolean> {
 }
 
 export async function createFundCallExpenses(report: ExpenseReport): Promise<void> {
-  const calls = listDocuments().filter((d) => d.source === "syndic" && isFundCall(d.name));
+  // ce lecteur de montant ne connaît que les appels des sites `crypto`
+  const calls = listDocuments()
+    .filter((d) => d.source === "syndic" && isFundCall(d.name) && typeOfOrigin(d.origin) === "crypto");
   await processDocuments(report, calls.map((d) => d.id), processFundCall);
 }

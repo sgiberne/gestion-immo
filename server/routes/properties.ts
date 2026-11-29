@@ -7,7 +7,7 @@ export const propertiesRouter = Router();
 
 propertiesRouter.get("/properties", (_req, res) => {
   res.json(
-    rows(`SELECT p.id, p.name, (SELECT COUNT(*) FROM entries e WHERE e.property_id = p.id) AS entryCount
+    rows(`SELECT p.id, p.name, p.syndic, (SELECT COUNT(*) FROM entries e WHERE e.property_id = p.id) AS entryCount
           FROM properties p ORDER BY p.name COLLATE NOCASE`),
   );
 });
@@ -37,6 +37,8 @@ propertiesRouter.delete("/properties/:id", (req, res) => {
     run("DELETE FROM categories WHERE property_id = ?", req.params.id);
     run("DELETE FROM type_shares WHERE property_id = ?", req.params.id);
     run("DELETE FROM syndic_first_listing WHERE property_id = ?", req.params.id);
+    // clés « syndic_…|<logement>|… »
+    run("DELETE FROM external_state WHERE instr(key, 'syndic_') = 1 AND instr(key, ?) > 0", `|${req.params.id}|`);
     run("DELETE FROM properties WHERE id = ?", req.params.id);
   });
   res.status(204).end();

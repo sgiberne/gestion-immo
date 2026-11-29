@@ -9,6 +9,7 @@ import { entriesRouter } from "./routes/entries";
 import { propertiesRouter } from "./routes/properties";
 import { recurrencesRouter } from "./routes/recurrences";
 import { storedDocumentsRouter } from "./routes/storedDocuments";
+import { syndicsRouter } from "./routes/syndics";
 import { HttpError } from "./validation";
 
 /** Les routes lèvent des HttpError ; les doublons de nom (contrainte UNIQUE) deviennent des 409 ;
@@ -38,7 +39,7 @@ export function createApp(): express.Express {
     generateRecurrences();
     next();
   });
-  app.use("/api", propertiesRouter, categoriesRouter, entriesRouter, recurrencesRouter, dataTransferRouter, storedDocumentsRouter, documentTypesRouter);
+  app.use("/api", propertiesRouter, categoriesRouter, entriesRouter, recurrencesRouter, dataTransferRouter, storedDocumentsRouter, documentTypesRouter, syndicsRouter);
   app.use("/api", errorHandler);
 
   if (fs.existsSync(distDir)) app.use(express.static(distDir));

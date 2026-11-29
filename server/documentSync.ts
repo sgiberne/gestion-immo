@@ -12,7 +12,7 @@ import { createFundCallExpenses } from "./fundCallExpenses";
 import { createNoticeExpenses } from "./noticeExpenses";
 import { copyFileAtomic, isPresent, removeTemporaries } from "./storage";
 import { backupPath, localPath } from "./storagePaths";
-import { downloadFromSyndic } from "./syndicDownload";
+import { downloadFromSyndics } from "./syndicDownload";
 
 export interface SyncReport { downloaded: number; restored: number; copied: number; expenses: number; errors: string[] }
 
@@ -74,7 +74,7 @@ async function execute(force: boolean): Promise<SyncReport> {
     // examinée une seule fois : une clé retirée ensuite fait échouer les écritures, qui vérifient le témoin
     const keyOk = keyState() === "ok";
     cleanTemporaries(report, keyOk);
-    await downloadFromSyndic(report, force, keyOk);
+    await downloadFromSyndics(report, force, keyOk);
     restore(report, keyOk);
     await createFundCallExpenses(report);
     await createNoticeExpenses(report);

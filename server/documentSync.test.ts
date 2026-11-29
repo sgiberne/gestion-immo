@@ -4,7 +4,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { FAKE_PASSWORD, FAKE_USER, startFakeExtranet } from "./fixtures/externalSite";
+import { SYNDIC_A, syndicEnv } from "./fixtures/documents";
+import { startFakeExtranet } from "./fixtures/externalSite";
 
 let checks = 0;
 vi.mock("./storage", async (original) => {
@@ -31,14 +32,13 @@ describe("runSync", () => {
       for (let i = 0; i < 20; i++) site.addDocument(1000 + i, `Document ${i}`, "2020-01-01");
       vi.stubEnv("DOCUMENTS_DIR", path.join(home, "local"));
       vi.stubEnv("SECOND_STORAGE_DIR", path.join(home, "cle-debranchee"));
-      vi.stubEnv("SYNDIC_SITE_URL", site.url);
-      vi.stubEnv("SYNDIC_SITE_USER", FAKE_USER);
-      vi.stubEnv("SYNDIC_SITE_PASSWORD", FAKE_PASSWORD);
-      const { openDb } = await import("./db");
+      for (const [key, value] of Object.entries(syndicEnv(1, { name: SYNDIC_A, url: site.url }))) vi.stubEnv(key, value);
+      const { openDb, run } = await import("./db");
       const { migrate } = await import("./schema");
       const { runSync } = await import("./documentSync");
       openDb(path.join(home, "immo.db"));
       migrate();
+      run("UPDATE properties SET syndic = ?", SYNDIC_A);
 
       const report = await runSync({ force: true });
       expect(report).toMatchObject({ downloaded: 23, errors: [] });

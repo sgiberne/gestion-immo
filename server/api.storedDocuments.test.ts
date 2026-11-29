@@ -19,7 +19,7 @@ describe("documents ajoutés à la main", () => {
       expect(list.types).toEqual(["Assemblées Générales", "Assurance habitation", "Avis de taxes foncières", "Règlement de copropriété", "Relevés des charges et produits"]);
       expect(list.documents).toEqual([{
         id: r.body.id, name: "PV", type: "Assemblées Générales", source: "manuel", docDate: "2025-05-12",
-        addedDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), local: true, backup: true, expense: null, printed: false,
+        addedDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), local: true, backup: true, expense: null, printed: false, syndicName: null,
       }]);
       expect(fs.readFileSync(path.join(localDir, REL))).toEqual(PDF);
       expect(fs.readFileSync(path.join(keyDir, "documents", REL))).toEqual(PDF);

@@ -7,6 +7,7 @@ import { expect } from "vitest";
 import { withTestServer, type Api, type Res } from "./api";
 import { pdfWithLines } from "./data";
 import { FAKE_PASSWORD, FAKE_USER, startFakeExtranet, type FakeExtranet } from "./externalSite";
+import { startFakeOrchestra, type FakeOrchestra } from "./orchestraSite";
 
 export interface Storages { api: Api; localDir: string; keyDir: string }
 
@@ -52,18 +53,55 @@ export const filesIn = (dir: string): string[] =>
     ? (fs.readdirSync(dir, { recursive: true }) as string[]).filter((f) => fs.statSync(path.join(dir, f)).isFile()).sort()
     : [];
 
-/** Faux extranet + serveur à deux stockages. `prepare` agit sur le site avant le démarrage du serveur. */
+export const SYNDIC_A = "Syndic A";
+export const SYNDIC_B = "Syndic B";
+
+/** Le bloc SYNDIC_<n> d'un faux site (tous ont le même compte). */
+export function syndicEnv(n: number, syndic: { name: string; url: string; type?: string; password?: string }): Record<string, string> {
+  const { name, url, type = "crypto", password = FAKE_PASSWORD } = syndic;
+  const values = { NAME: name, TYPE: type, URL: url, USER: FAKE_USER, PASSWORD: password };
+  return Object.fromEntries(Object.entries(values).map(([key, value]) => [`SYNDIC_${n}_${key}`, value]));
+}
+
+export const assign = async (api: Api, pid: string, syndic: string | null): Promise<void> =>
+  void expect((await api.put(`/api/properties/${pid}/syndic`, { syndic })).status).toBe(204);
+
+/**
+ * Faux extranet + serveur à deux stockages. `prepare` agit sur le site avant le démarrage du serveur.
+ * « Syndic A » est celui du premier logement, sauf `assigned: false`.
+ */
 export async function withSite(
   fn: (ctx: Storages & { site: FakeExtranet }) => Promise<void>,
-  options: { prepare?: (site: FakeExtranet) => void; seed?: (dir: string) => void } = {},
+  options: { prepare?: (site: FakeExtranet) => void; seed?: (dir: string) => void; assigned?: boolean } = {},
 ): Promise<void> {
   const site = await startFakeExtranet();
   try {
     options.prepare?.(site);
-    await withStorages((ctx) => fn({ ...ctx, site }),
-      { SYNDIC_SITE_URL: site.url, SYNDIC_SITE_USER: FAKE_USER, SYNDIC_SITE_PASSWORD: FAKE_PASSWORD }, options.seed);
+    await withStorages(async (ctx) => {
+      if (options.assigned !== false) await assign(ctx.api, await firstProperty(ctx.api), SYNDIC_A);
+      await fn({ ...ctx, site });
+    }, syndicEnv(1, { name: SYNDIC_A, url: site.url }), options.seed);
   } finally {
     await site.stop();
+  }
+}
+
+/** Les deux faux sites, un bloc chacun : « Syndic A » (crypto) et « Syndic B » (orchestra). Aucun n'est attribué. */
+export async function withTwoSites(
+  fn: (ctx: Storages & { site: FakeExtranet; orchestra: FakeOrchestra }) => Promise<void>,
+  env: Record<string, string> = {}, seed?: (dir: string) => void,
+): Promise<void> {
+  const site = await startFakeExtranet();
+  const orchestra = await startFakeOrchestra();
+  try {
+    await withStorages((ctx) => fn({ ...ctx, site, orchestra }), {
+      ...syndicEnv(1, { name: SYNDIC_A, url: site.url }),
+      ...syndicEnv(2, { name: SYNDIC_B, url: orchestra.url, type: "orchestra" }),
+      ...env,
+    }, seed);
+  } finally {
+    await site.stop();
+    await orchestra.stop();
   }
 }
 

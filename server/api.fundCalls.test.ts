@@ -54,7 +54,6 @@ describe("dépenses des appels de fonds", () => {
     await withSite(async ({ api, site }) => {
       await manualExpense(api, "a", "2027-02-01");
       site.addDocument(107, "APPEL DE FONDS TRAVAUX A", "2027-02-01");
-      await api.put("/api/documents/syndic-property", { propertyId: "a" });
       await sync(api);
       expect((await expenses(api, "a")).filter((e) => e[0] === "2027-02-01")).toHaveLength(1);
       expect(await statuses(api, "a")).toContainEqual(["APPEL DE FONDS TRAVAUX A", "existing"]);
@@ -71,7 +70,6 @@ describe("dépenses des appels de fonds", () => {
 
   it("enregistre un échec une seule fois : montant introuvable ou document sans date", async () => {
     await withSite(async ({ api }) => {
-      await api.put("/api/documents/syndic-property", { propertyId: "a" });
       expect((await sync(api)).errors).toHaveLength(2);
       const failed = (await listFor(api, "a")).documents.filter((d: any) => d.expense?.status === "failed");
       expect(failed.map((d: any) => [d.name, d.expense.error]).sort()).toEqual([
@@ -98,7 +96,6 @@ describe("dépenses des appels de fonds", () => {
     };
     await withSite(async ({ api }) => {
       sql("CREATE TRIGGER panne BEFORE INSERT ON entries BEGIN SELECT RAISE(ABORT, 'disque plein'); END");
-      await api.put("/api/documents/syndic-property", { propertyId: "a" });
       const report = await sync(api);
       expect(report.errors).toHaveLength(2);
       expect(report.downloaded).toBe(3);
@@ -119,7 +116,6 @@ describe("dépenses des appels de fonds", () => {
 
   it("deux synchronisations simultanées : 2 dépenses, pas 4", async () => {
     await withSite(async ({ api }) => {
-      await api.put("/api/documents/syndic-property", { propertyId: "a" });
       await Promise.all([sync(api), sync(api)]);
       expect(await api.entries("a")).toHaveLength(2);
     }, { seed: twoProperties });

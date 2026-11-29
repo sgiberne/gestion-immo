@@ -1,114 +1,143 @@
-// Étape « télécharger » : les PDF du site du syndic absents des deux stockages.
-import { row, rows, run } from "./db";
+// Étape « télécharger » : pour chaque logement qui a un syndic, les PDF de son site absents des deux stockages.
+import { PARALLEL_DOWNLOADS, openSite } from "./connectors";
+import type { SiteDocument, SiteSession } from "./connectors/types";
+import { row, run, tx } from "./db";
 import { getDocument, getState, listDocuments, setState, updateDocument, type StoredDocument } from "./documentRepository";
 import { storeDocument } from "./documentStore";
 import type { SyncReport } from "./documentSync";
 import { typeForFolder } from "./documentTypes";
 import { userMessage } from "./errorMessage";
-import { connectCrypto } from "./connectors/crypto";
-import type { SiteAccess, SiteDocument, SiteSession } from "./connectors/types";
 import { mapPool } from "./pool";
 import { todayLocal } from "./recurrence";
 import { isPresent, writeFileAtomic } from "./storage";
 import { backupPath, localPath } from "./storagePaths";
+import { assignedSyndic, stillAssigned, syndicTargets } from "./syndicAssignment";
+import { findSyndic, originOf, type Syndic } from "./syndics";
 
-const CONCURRENCY = 4;
+/** Un logement et le site qu'on relève pour lui. */
+interface Target { propertyId: string; syndic: Syndic; origin: string }
 
-/** Compte unique des anciennes variables, en attendant le choix du syndic par logement. */
-export function legacyAccess(): SiteAccess | null {
-  const { SYNDIC_SITE_URL: url, SYNDIC_SITE_USER: user, SYNDIC_SITE_PASSWORD: password } = process.env;
-  return url && user && password ? { url: url.replace(/\/+$/, ""), user, password } : null;
-}
+/** Petites valeurs d'état propres à un logement et à un site : relevé du jour, premier relevé, dernière erreur. */
+export const stateKey = (kind: "checked" | "listed" | "error", propertyId: string, origin: string): string =>
+  `syndic_${kind}|${propertyId}|${origin}`;
 
 /**
- * Logement du compte du syndic : celui qu'on a choisi ; à défaut, s'il n'y en a qu'un, celui-là, qui est
- * alors retenu (l'ajout d'un second logement n'arrête pas les téléchargements).
+ * Le premier relevé est propre au compte : deux comptes d'un même site ont la même origine. Il est repéré par le
+ * nom du bloc (jamais par l'identifiant, qui n'est pas enregistré).
  */
-export function syndicPropertyId(): string | null {
-  const stored = getState("syndic_property");
-  if (stored && row("SELECT id FROM properties WHERE id = ?", stored)) return stored;
-  const all = rows<{ id: string }>("SELECT id FROM properties LIMIT 2");
-  if (all.length !== 1) return null;
-  setState("syndic_property", all[0].id);
-  return all[0].id;
+export const listedKey = (propertyId: string, origin: string, name: string): string =>
+  `${stateKey("listed", propertyId, origin)}|${name.toLocaleLowerCase("fr")}`;
+
+/** Erreur du dernier relevé du syndic actuel du logement. */
+export function lastCheckError(propertyId: string): string | null {
+  const name = assignedSyndic(propertyId);
+  const syndic = name ? findSyndic(name) : undefined;
+  return (syndic && getState(stateKey("error", propertyId, originOf(syndic)))) || null;
 }
 
 function isMissing(doc: StoredDocument, keyOk: boolean): boolean {
   return !isPresent(localPath(doc.relPath), doc.size) && !(keyOk && isPresent(backupPath(doc.relPath), doc.size));
 }
 
-function recordAsSeen(docs: SiteDocument[]): void {
-  for (const d of docs) {
-    run("INSERT OR IGNORE INTO external_documents (id, title, doc_date, folder, seen) VALUES (?, ?, ?, ?, 1)",
-      d.id, d.title, d.date, d.folder);
-  }
+/** Un document rangé dans deux classeurs n'est pris qu'une fois ; l'un d'eux suffit à en faire un appel de fonds. */
+function unique(listed: SiteDocument[]): SiteDocument[] {
+  const byId = new Map<string, SiteDocument>();
+  for (const d of listed) if (!byId.has(d.id) || d.fundCall) byId.set(d.id, d);
+  return [...byId.values()];
 }
 
-/** 0 = à signaler comme nouveau. `external_documents` : ancien suivi, et documents du premier relevé. */
-function seenFlag(externalId: string): number {
-  return row<{ seen: number }>("SELECT seen FROM external_documents WHERE id = ?", externalId)?.seen ?? 0;
+/** Rien du premier relevé n'est « nouveau », même téléchargé plus tard : on le retient avant de télécharger. */
+function recordFirstListing({ propertyId, origin }: Target, listed: SiteDocument[]): void {
+  tx(() => {
+    for (const d of listed)
+      run("INSERT OR IGNORE INTO syndic_first_listing (property_id, origin, external_id) VALUES (?, ?, ?)", propertyId, origin, d.id);
+  });
 }
 
+const seenFlag = ({ propertyId, origin }: Target, externalId: string): number =>
+  row("SELECT 1 FROM syndic_first_listing WHERE property_id = ? AND origin = ? AND external_id = ?",
+    propertyId, origin, externalId) ? 1 : 0;
+
+/** Renvoie faux si le syndic du logement a été retiré ou changé : le document n'est plus à prendre. */
 async function fetchOne(
-  session: SiteSession, d: SiteDocument, known: StoredDocument | undefined, propertyId: string, keyOk: boolean,
-): Promise<void> {
+  session: SiteSession, d: SiteDocument, known: StoredDocument | undefined, target: Target, keyOk: boolean,
+): Promise<boolean> {
   const data = await session.download(d.id);
   // à partir d'ici, plus d'await : chemin, écriture et enregistrement se font d'un bloc
   if (known) {
     // relu : son type, donc son chemin, a pu changer pendant le téléchargement
     writeFileAtomic(localPath(getDocument(known.id)!.relPath), data);
     updateDocument(known.id, { size: data.length });
-    return;
+    return true;
   }
+  // syndic retiré ou changé pendant le téléchargement : ses documents ne pourraient plus être supprimés
+  if (!stillAssigned(target.propertyId, target.syndic)) return false;
   storeDocument({
-    propertyId, name: d.title, type: typeForFolder(d.folder), source: "syndic", docDate: d.date, addedDate: todayLocal(),
-    size: data.length, externalId: d.id, seen: seenFlag(d.id), fundCall: d.fundCall ? 1 : 0,
+    propertyId: target.propertyId, name: d.title, type: typeForFolder(d.folder), source: "syndic", docDate: d.date,
+    addedDate: todayLocal(), size: data.length, externalId: d.id, seen: seenFlag(target, d.id),
+    origin: target.origin, fundCall: d.fundCall ? 1 : 0,
   }, data, keyOk);
+  return true;
 }
 
-/** Relève le site (une fois par jour, ou si `force`) et télécharge ce qui manque. */
-export async function downloadFromSyndic(report: SyncReport, force: boolean, keyOk: boolean): Promise<void> {
-  const access = legacyAccess();
-  if (!access) return;
-  const propertyId = syndicPropertyId();
-  if (!propertyId || (!force && getState("syndic_checked") === todayLocal())) return;
-  const first = !getState("syndic_listed") && !getState("last_check");
+/** Relève le site d'un logement (une fois par jour, ou si `force`) et télécharge ce qui manque. */
+async function downloadFor(report: SyncReport, target: Target, force: boolean, keyOk: boolean): Promise<void> {
+  const { propertyId, syndic, origin } = target;
+  const key = (kind: "checked" | "error"): string => stateKey(kind, propertyId, origin);
+  const listedAt = listedKey(propertyId, origin, syndic.name);
+  // changé pendant le relevé d'un autre logement : ce site n'est plus à contacter
+  if (!stillAssigned(propertyId, syndic) || (!force && getState(key("checked")) === todayLocal())) return;
 
   let session: SiteSession;
   let listed: SiteDocument[];
   try {
-    session = await connectCrypto(access);
-    // un document rangé dans deux classeurs n'est pris qu'une fois
-    listed = [...new Map((await session.list()).map((d) => [d.id, d])).values()];
+    session = await openSite(syndic);
+    listed = unique(await session.list());
   } catch (err) {
     const reason = userMessage(err);
-    setState("syndic_checked", null); // nouvel essai à l'heure suivante, même si le jour était fait
-    setState("last_check_error", reason);
-    report.errors.push(`Site du syndic : ${reason}`);
+    setState(key("checked"), null); // nouvel essai à l'heure suivante, même si le jour était fait
+    setState(key("error"), reason);
+    report.errors.push(`Syndic « ${syndic.name} » : ${reason}`);
     return;
   }
-  // rien du premier relevé n'est « nouveau », même téléchargé plus tard : on le retient avant de télécharger
-  if (first) recordAsSeen(listed);
-  setState("syndic_listed", todayLocal());
-  setState("last_check_error", null);
+  if (!getState(listedAt)) recordFirstListing(target, listed);
+  setState(listedAt, todayLocal());
+  setState(key("error"), null);
 
-  const known = new Map(listDocuments().filter((d) => d.externalId).map((d) => [d.externalId!, d]));
+  const known = new Map(listDocuments()
+    .filter((d) => d.externalId && d.origin === origin && (d.propertyId === propertyId || d.adopted))
+    .map((d) => [d.externalId!, d]));
   const wanted = listed.filter((d) => {
     const doc = known.get(d.id);
     return !doc || isMissing(doc, keyOk);
   });
   const failures: string[] = [];
-  await mapPool(wanted, CONCURRENCY, async (d) => {
+  let abandoned = false;
+  await mapPool(wanted, PARALLEL_DOWNLOADS[syndic.type], async (d) => {
+    // syndic retiré ou changé : on ne demande plus rien au site
+    if (abandoned || !stillAssigned(propertyId, syndic)) return void (abandoned = true);
     try {
-      await fetchOne(session, d, known.get(d.id), propertyId, keyOk);
-      report.downloaded++;
+      if (await fetchOne(session, d, known.get(d.id), target, keyOk)) report.downloaded++;
+      else abandoned = true;
     } catch (err) {
       const reason = userMessage(err);
       failures.push(`« ${d.title} » : ${reason}`);
       report.errors.push(`${d.title} : ${reason}`);
     }
   });
+  if (abandoned) return void setState(key("checked"), null);
   // un échec : le site sera relevé à nouveau à l'heure suivante, et la page le signale
-  setState("syndic_checked", failures.length ? null : todayLocal());
-  if (failures.length) setState("last_check_error", `${failures.length} document(s) non téléchargé(s), dont ${failures[0]}`);
+  setState(key("checked"), failures.length ? null : todayLocal());
+  if (failures.length) setState(key("error"), `${failures.length} document(s) non téléchargé(s), dont ${failures[0]}`);
+}
+
+/** Un logement après l'autre : l'échec d'un syndic n'arrête pas les suivants. */
+export async function downloadFromSyndics(report: SyncReport, force: boolean, keyOk: boolean): Promise<void> {
+  for (const { propertyId, syndic } of syndicTargets()) {
+    try {
+      await downloadFor(report, { propertyId, syndic, origin: originOf(syndic) }, force, keyOk);
+    } catch (err) {
+      report.errors.push(`Syndic « ${syndic.name} » : ${userMessage(err)}`);
+    }
+  }
 }
