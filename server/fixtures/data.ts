@@ -135,16 +135,20 @@ export function seedDocuments(documents: SeedDocument[], typeNames: string[] = [
 
 // --- PDF ------------------------------------------------------------------------------------------------
 
-/** PDF minimal d'une page, une ligne de texte par élément (caractères ASCII uniquement). */
+/** Lignes d'un avis de taxes foncières fictif : un texte d'une autre colonne sépare le terme et son montant. */
+export const taxNoticeLines = (amount = "1 094,00 €", due = "15/10/2026"): string[] =>
+  ["Somme à payer", "NIEVRE", "194", amount, "NEVERS", `Date limite de paiement : ${due}`];
+
+/** PDF minimal d'une page, une ligne de texte par élément (caractères latin-1 et « € »). */
 export function pdfWithLines(lines: string[]): Buffer {
-  const esc = (s: string) => s.replace(/[\\()]/g, "\\$&");
+  const esc = (s: string) => s.replace(/[\\()]/g, "\\$&").replace(/€/g, "\x80"); // « € » en WinAnsi
   const stream = `BT /F1 12 Tf 14 TL 50 750 Td ${lines.map((l) => `(${esc(l)}) Tj T*`).join(" ")} ET`;
   const objs = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
     "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
     `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
   ];
   let out = "%PDF-1.4\n";
   const offsets = objs.map((o, i) => { const at = out.length; out += `${i + 1} 0 obj\n${o}\nendobj\n`; return at; });

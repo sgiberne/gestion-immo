@@ -1,7 +1,7 @@
 // Enregistrement d'un document : fichier local et ligne en base, puis copie sur la clé.
 import fs from "node:fs";
 import { secondStorageDir } from "./config";
-import { deleteDocumentRow, getState, insertDocument, type StoredDocument } from "./documentRepository";
+import { deleteDocumentRow, getState, insertDocument, listDocuments, type StoredDocument } from "./documentRepository";
 import { copyFileAtomic, isPresent, secondStorageState, writeFileAtomic, type SecondStorage } from "./storage";
 import { backupPath, localPath, takenOnDisk } from "./storagePaths";
 import { HttpError } from "./validation";
@@ -19,6 +19,23 @@ export function storeDocument(meta: Parameters<typeof insertDocument>[0], data: 
     throw err;
   }
   return doc;
+}
+
+/** Document du logement dont le fichier (local, sinon sur la clé) a exactement ce contenu. */
+export function findSameContent(propertyId: string, data: Buffer, keyOk: boolean): StoredDocument | undefined {
+  return listDocuments(propertyId).find((doc) => {
+    if (doc.size !== data.length) return false;
+    const files = [localPath(doc.relPath), ...(keyOk ? [backupPath(doc.relPath)] : [])];
+    for (const file of files) {
+      try {
+        if (isPresent(file, doc.size)) return fs.readFileSync(file).equals(data);
+      } catch (err) {
+        // un fichier abîmé ne doit pas empêcher d'en ajouter un autre : on essaie l'autre copie
+        console.warn("Fichier illisible :", err instanceof Error ? err.message : err);
+      }
+    }
+    return false;
+  });
 }
 
 /** Copie le fichier local sur la clé (qui doit être « ok »). */

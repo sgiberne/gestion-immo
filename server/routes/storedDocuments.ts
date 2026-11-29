@@ -5,7 +5,7 @@ import { row, run } from "../db";
 import { databaseBackupStatus, snapshotDatabase } from "../dbSnapshot";
 import { moveToType } from "../documentMove";
 import { getDocument, getState, listDocuments, setState, type StoredDocument } from "../documentRepository";
-import { backupDocument, keyState, removeDocument, storeDocument } from "../documentStore";
+import { backupDocument, findSameContent, keyState, removeDocument, storeDocument } from "../documentStore";
 import { runSync } from "../documentSync";
 import { listTypes } from "../documentTypes";
 import { isExternalConfigured } from "../externalSite";
@@ -15,6 +15,7 @@ import { isPresent } from "../storage";
 import { backupPath, localPath } from "../storagePaths";
 import { syndicPropertyId } from "../syndicDownload";
 import { isTaxNoticeType, TAX_NOTICE_REASON, TAX_NOTICE_TYPE } from "../taxNotice";
+import { createTaxNoticeExpenses } from "../taxNoticeExpenses";
 import { cleanId, cleanName, HttpError, isDate } from "../validation";
 
 export const storedDocumentsRouter = Router();
@@ -55,7 +56,18 @@ storedDocumentsRouter.get("/properties/:pid/documents", (req, res) => {
 
 const pdfBody = express.raw({ type: "application/pdf", limit: "30mb" });
 
-storedDocumentsRouter.post("/properties/:pid/documents", pdfBody, (req, res) => {
+/** Dépense d'un avis ajouté à l'instant. Un échec n'annule pas l'ajout : la synchronisation reprendra. */
+async function processNewDocument(id: string): Promise<void> {
+  const report = { expenses: 0, errors: [] as string[] };
+  try {
+    await createTaxNoticeExpenses(report, id);
+  } catch (err) {
+    report.errors.push(err instanceof Error ? err.message : String(err));
+  }
+  for (const error of report.errors) console.warn("Dépense du document :", error);
+}
+
+async function addDocument(req: express.Request, res: express.Response): Promise<void> {
   const pid = req.params.pid;
   requireProperty(pid);
   const name = cleanName(req.query.name);
@@ -67,6 +79,14 @@ storedDocumentsRouter.post("/properties/:pid/documents", pdfBody, (req, res) => 
     throw new HttpError(400, "Ce fichier n'est pas un PDF.");
 
   const keyOk = keyState() === "ok";
+  // aucun « await » avant l'enregistrement : deux envois simultanés ne passent pas tous les deux
+  const same = findSameContent(pid, data, keyOk);
+  if (same) {
+    // avis ajouté sous un autre type : il faut le supprimer, la liste ne permet pas de le requalifier
+    const retype = same.source === "manuel" && isTaxNoticeType(type) && !isTaxNoticeType(same.type)
+      ? " Il a un autre type : supprimez-le puis rajoutez le fichier comme avis de taxes foncières." : "";
+    throw new HttpError(409, `Ce document est déjà présent : « ${same.name} ».${retype}`);
+  }
   const doc = storeDocument({
     propertyId: pid, name, type, source: "manuel", docDate: date, addedDate: todayLocal(),
     size: data.length, externalId: null, seen: 1,
@@ -81,8 +101,13 @@ storedDocumentsRouter.post("/properties/:pid/documents", pdfBody, (req, res) => 
       console.warn("Copie sur la clé impossible :", err instanceof Error ? err.message : err);
     }
   }
+  await processNewDocument(doc.id);
   snapshotDatabase(secondStorageDir);
   res.status(201).json({ id: doc.id, backup });
+}
+
+storedDocumentsRouter.post("/properties/:pid/documents", pdfBody, (req, res, next) => {
+  addDocument(req, res).catch(next);
 });
 
 function requireDocument(id: string): StoredDocument {

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { pdfWithLines } from "./fixtures/data";
 import { addManual, filesIn, firstProperty, listFor, PDF, withStorages } from "./fixtures/documents";
 
 const REL = "Mon logement/2025/Assemblées Générales/PV.pdf";
@@ -191,7 +192,8 @@ describe("documents ajoutés à la main", () => {
       const pid = await firstProperty(api);
       await addManual(api, pid);
       await api.put(`/api/properties/${pid}`, { name: "Appart Lyon" });
-      await addManual(api, pid);
+      // même nom, autre contenu : un fichier identique serait refusé
+      await addManual(api, pid, { body: pdfWithLines(["Procès-verbal 2"]) });
       expect(filesIn(localDir)).toEqual(["Appart Lyon/2025/Assemblées Générales/PV.pdf", REL]);
       expect((await listFor(api, pid)).documents.map((d: any) => d.local)).toEqual([true, true]);
     });

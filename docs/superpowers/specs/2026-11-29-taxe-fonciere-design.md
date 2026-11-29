@@ -28,7 +28,7 @@ La page d'accueil montre en plus l'évolution des montants d'une année à l'aut
 **Documents concernés** : source manuelle, type « Avis de taxes foncières » (casse ignorée, un type écrit autrement n'est pas renommé), pas encore traités (`expense_status` vide).
 
 **Lecture du PDF** :
-- montant : premier montant suivi de « € » après « Somme à payer ». Dans l'avis réel, il est trois lignes plus bas, des textes d'une autre colonne entre les deux ;
+- montant : le bloc de texte « montant € » placé sous « Somme à payer », dans la même colonne (d'après sa position : un nombre voisin ou d'une autre colonne n'est jamais pris) ;
 - date : « Date limite de paiement : JJ/MM/AAAA ». La date saisie pour le document ne sert pas.
 
 **Dépense** : logement du document, catégorie « Taxe foncière » (créée au besoin), date limite de paiement, montant lu, libellé = nom du document.
