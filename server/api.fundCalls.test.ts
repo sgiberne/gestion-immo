@@ -28,9 +28,11 @@ describe("dépenses des appels de fonds", () => {
         ["2026-07-08", "Appel de fonds", "APPELS DE FONDS 3EME TRIMESTRE", 48540],
         ["2026-09-21", "Appel de fonds", "APPELS DE FONDS 4EME TRIMESTRE", 48540],
       ]);
+      const last = await api.entryOn(pid, "2026-09-21");
+      const first = await api.entryOn(pid, "2026-07-08");
       expect((await listFor(api, pid)).documents.map((d: any) => d.expense)).toEqual([
-        { status: "created", cents: 48540, error: null },
-        { status: "created", cents: 48540, error: null },
+        { status: "created", cents: 48540, error: null, entryId: last.id },
+        { status: "created", cents: 48540, error: null, entryId: first.id },
         null,
       ]);
     });
@@ -44,7 +46,7 @@ describe("dépenses des appels de fonds", () => {
       await api.del(`/api/entries/${gone.id}`);
       expect(await sync(api)).toMatchObject({ expenses: 0 });
       expect(await api.entries(pid)).toHaveLength(1);
-      expect((await listFor(api, pid)).documents[0].expense.status).toBe("deleted");
+      expect((await listFor(api, pid)).documents[0].expense).toMatchObject({ status: "deleted", entryId: null });
     });
   });
 
@@ -56,6 +58,9 @@ describe("dépenses des appels de fonds", () => {
       await sync(api);
       expect((await expenses(api, "a")).filter((e) => e[0] === "2027-02-01")).toHaveLength(1);
       expect(await statuses(api, "a")).toContainEqual(["APPEL DE FONDS TRAVAUX A", "existing"]);
+      const manual = (await api.entries("a")).find((e: any) => e.label === "Saisie à la main");
+      const linked = (await listFor(api, "a")).documents.find((d: any) => d.name === "APPEL DE FONDS TRAVAUX A");
+      expect(linked.expense.entryId).toBe(manual.id);
 
       site.addDocument(108, "APPEL DE FONDS TRAVAUX B", "2027-02-01");
       expect(await sync(api)).toMatchObject({ expenses: 1 });

@@ -1,4 +1,5 @@
 import { api } from "../api";
+import { parseHash } from "../hash";
 import { current } from "../state";
 import type { Category, Entry } from "../types";
 import { $, escapeHtml, fmt, frDate, handler, today } from "../util";
@@ -11,6 +12,12 @@ export async function renderOperations(box: HTMLElement): Promise<void> {
     api<Entry[]>(`${base}/entries`),
   ]);
   let entries = initial;
+
+  // Arrivée par un lien (page Documents) : on montre l'année de l'opération visée et on la met en évidence.
+  const focusId = parseHash(location.hash).params.get("op");
+  const focused = entries.find((e) => e.id === focusId);
+  // la cible ne vaut que pour cette arrivée : un rechargement ne doit pas y ramener
+  if (focusId) history.replaceState(null, "", "#/operations");
 
   box.innerHTML = `
     <h1>Opérations — ${escapeHtml(property.name)}</h1>
@@ -40,6 +47,7 @@ export async function renderOperations(box: HTMLElement): Promise<void> {
     </section>
     <section class="card">
       <h2>Historique</h2>
+      ${focusId && !focused ? `<p class="error">Opération introuvable dans ce logement (autre logement sélectionné, ou opération supprimée).</p>` : ""}
       <div class="pager" id="pager"></div>
       <table>
         <thead><tr><th>Date</th><th>Catégorie</th><th>Libellé</th><th class="num">Montant</th><th></th></tr></thead>
@@ -49,7 +57,7 @@ export async function renderOperations(box: HTMLElement): Promise<void> {
 
   // Pagination par année : on affiche une année à la fois (par défaut l'année en cours, sinon la plus récente).
   const yearsOf = (): string[] => [...new Set(entries.map((e) => e.date.slice(0, 4)))].sort().reverse();
-  let year = today().slice(0, 4);
+  let year = focused?.date.slice(0, 4) ?? today().slice(0, 4);
   const fixYear = (): void => {
     const years = yearsOf();
     if (years.length && !years.includes(year)) year = years.find((y) => y < year) ?? years[0];
@@ -73,7 +81,7 @@ export async function renderOperations(box: HTMLElement): Promise<void> {
     const shown = entries.filter((e) => e.date.startsWith(year));
     $(box, "#rows").innerHTML = shown.length
       ? shown
-          .map((e) => `<tr>
+          .map((e) => `<tr ${e.id === focusId ? 'class="focus"' : ""}>
               <td>${frDate(e.date)}</td>
               <td>${escapeHtml(e.category)}</td>
               <td>${escapeHtml(e.label)}${e.recurrenceId ? ' <span class="badge" title="Opération créée par une règle récurrente">↻</span>' : ""}</td>
@@ -87,6 +95,7 @@ export async function renderOperations(box: HTMLElement): Promise<void> {
       : `<tr><td colspan="5" class="empty">Aucune opération saisie.</td></tr>`;
   };
   drawRows();
+  if (focused) box.querySelector("tr.focus")?.scrollIntoView({ block: "center" });
 
   $(box, "#pager").addEventListener("click", (ev) => {
     const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>("button[data-year]");

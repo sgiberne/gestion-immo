@@ -20,7 +20,10 @@ export const storedDocumentsRouter = Router();
 function expenseView(d: StoredDocument) {
   if (!d.expenseStatus) return null;
   const gone = !!d.expenseEntryId && !row("SELECT id FROM entries WHERE id = ?", d.expenseEntryId);
-  return { status: gone ? "deleted" : d.expenseStatus, cents: d.expenseCents, error: d.expenseError };
+  return {
+    status: gone ? "deleted" : d.expenseStatus, cents: d.expenseCents, error: d.expenseError,
+    entryId: gone ? null : d.expenseEntryId, // pour le lien vers l'opération
+  };
 }
 
 function view(d: StoredDocument, keyOk: boolean) {

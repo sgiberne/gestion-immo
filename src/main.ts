@@ -1,5 +1,6 @@
 import { api } from "./api";
 import { dbStatusText, type DbBackupStatus } from "./dbStatus";
+import { parseHash } from "./hash";
 import { loadProperties, setCurrent, state } from "./state";
 import { renderCategories, renderDocuments, renderHome, renderOperations, renderProperties, renderRecurrences } from "./pages";
 import { $, escapeHtml } from "./util";
@@ -56,7 +57,7 @@ const routes: Record<string, (box: HTMLElement) => Promise<void>> = {
 let seq = 0;
 async function route(): Promise<void> {
   const mine = ++seq;
-  const hash = location.hash.replace(/^#\/?/, "");
+  const { page: hash } = parseHash(location.hash);
   const page = hash in routes ? hash : "";
   document.querySelectorAll<HTMLAnchorElement>("#nav a").forEach((a) => {
     a.classList.toggle("active", a.dataset.route === page);

@@ -1,6 +1,7 @@
 // Page Documents : liste par année, synchronisation avec le syndic et la clé, ajout et suppression.
 import { api } from "../api";
 import { pickYear, yearsOf } from "../documentYears";
+import { operationLink } from "../hash";
 import { current, state } from "../state";
 import type { DocumentList, DocumentRow, SyncReport } from "../types";
 import { $, escapeHtml, fmt, frDate, handler, today } from "../util";
@@ -19,7 +20,11 @@ const frOrDash = (iso: string): string => (iso ? frDate(iso) : "—");
 function expenseCell(expense: DocumentRow["expense"]): string {
   if (!expense) return "—";
   if (expense.status === "created") return fmt(expense.cents ?? 0);
-  if (expense.status === "existing") return "déjà saisie";
+  if (expense.status === "existing") {
+    return expense.entryId
+      ? `<a href="${escapeHtml(operationLink(expense.entryId))}" title="Voir l'opération">déjà saisie</a>`
+      : "déjà saisie";
+  }
   if (expense.status === "deleted") return "supprimée";
   return `<span class="error">⚠ ${escapeHtml(expense.error ?? "échec")}</span>`;
 }

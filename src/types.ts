@@ -31,7 +31,7 @@ export interface DocumentRow {
   /** AAAA-MM-JJ, ou "" sans date. */
   docDate: string;
   addedDate: string; local: boolean; backup: boolean;
-  expense: null | { status: "created" | "existing" | "deleted" | "failed"; cents: number | null; error: string | null };
+  expense: null | { status: "created" | "existing" | "deleted" | "failed"; cents: number | null; error: string | null; entryId: string | null };
 }
 export interface DocumentList {
   documents: DocumentRow[];
