@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { exec, row, rows, run, tx } from "./db";
 import { DOCUMENT_TYPES, folderKey } from "./documentPaths";
 import { createProperty, findOrCreateCategory } from "./repository";
-import { isTaxNoticeType, TAX_NOTICE_TYPE } from "./taxNotice";
+import { NOTICE_KINDS, noticeKindOf } from "./noticeTypes";
 import type { Kind } from "./validation";
 
 const hasColumn = (table: string, column: string): boolean =>
@@ -120,14 +120,15 @@ function createDocumentTypes(): void {
       if (same) run("UPDATE documents SET type = ? WHERE type = ?", same.name, m.type);
       else run(add, randomUUID(), m.type, m.fromSyndic ? m.type : null);
     }
-    ensureTaxNoticeType();
+    ensureNoticeTypes();
   });
 }
 
-/** Le type des avis de taxes foncières existe toujours. */
-function ensureTaxNoticeType(): void {
-  if (rows<{ name: string }>("SELECT name FROM document_types").some((t) => isTaxNoticeType(t.name))) return;
-  run("INSERT INTO document_types (id, name) VALUES (?, ?)", randomUUID(), TAX_NOTICE_TYPE);
+/** Les types d'avis reconnus existent toujours. */
+function ensureNoticeTypes(): void {
+  const present = rows<{ name: string }>("SELECT name FROM document_types").map((t) => noticeKindOf(t.name));
+  for (const kind of NOTICE_KINDS)
+    if (!present.includes(kind)) run("INSERT INTO document_types (id, name) VALUES (?, ?)", randomUUID(), kind.type);
 }
 
 /** Rattache les opérations de l'ancienne table à un logement « Mon logement » et recrée leurs catégories. */

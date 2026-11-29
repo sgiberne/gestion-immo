@@ -16,7 +16,7 @@ describe("documents ajoutés à la main", () => {
       expect(r.body.backup).toBe(true);
       const list = await listFor(api, pid);
       expect(list.secondStorage).toBe("ok");
-      expect(list.types).toEqual(["Assemblées Générales", "Avis de taxes foncières", "Règlement de copropriété", "Relevés des charges et produits"]);
+      expect(list.types).toEqual(["Assemblées Générales", "Assurance habitation", "Avis de taxes foncières", "Règlement de copropriété", "Relevés des charges et produits"]);
       expect(list.documents).toEqual([{
         id: r.body.id, name: "PV", type: "Assemblées Générales", source: "manuel", docDate: "2025-05-12",
         addedDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), local: true, backup: true, expense: null,

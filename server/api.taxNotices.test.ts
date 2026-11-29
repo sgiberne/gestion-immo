@@ -8,6 +8,7 @@ import { entryBody, NEXT_YEAR, pdfWithLines, seedDocuments, taxNoticeLines } fro
 
 const TYPE = "Avis de taxes foncières";
 const types = async (api: Api): Promise<any[]> => (await api.get("/api/document-types")).body;
+const HOME = "Assurance habitation";
 
 describe("type « Avis de taxes foncières »", () => {
   it("existe d'office et ne peut être ni renommé ni supprimé", async () => {
@@ -16,7 +17,7 @@ describe("type « Avis de taxes foncières »", () => {
       expect(t.locked).toContain("ne peut être ni renommé ni supprimé");
       expect((await api.put(`/api/document-types/${t.id}`, { name: "Impôts" })).status).toBe(409);
       expect((await api.del(`/api/document-types/${t.id}`)).status).toBe(409); // sans aucun document
-      expect((await types(api)).filter((x) => x.locked)).toHaveLength(1);
+      expect((await types(api)).filter((x) => x.locked).map((x) => x.name)).toEqual(["Assurance habitation", TYPE]);
     });
   });
 
@@ -31,7 +32,7 @@ describe("type « Avis de taxes foncières »", () => {
       expect([into.status, into.body.error])
         .toEqual([409, "Le type « Avis de taxes foncières » se choisit uniquement à l'ajout d'un document."]);
       expect((await api.put(`/api/documents/${notice}`, { type: TYPE })).status).toBe(204);
-      expect((await listFor(api, pid)).lockedType.name).toBe(TYPE);
+      expect((await listFor(api, pid)).lockedTypes.map((t: any) => t.name)).toEqual([HOME, TYPE]);
     });
   });
 
@@ -48,9 +49,41 @@ describe("type « Avis de taxes foncières »", () => {
       const found = (await types(api)).filter((x) => x.name.toLowerCase() === written);
       expect(found.map((x) => [x.name, x.documentCount])).toEqual([[written, 1]]);
       expect(found[0].locked).not.toBeNull();
-      expect((await listFor(api, "a")).lockedType.name).toBe(written);
+      expect((await listFor(api, "a")).lockedTypes.map((t: any) => t.name)).toContain(written);
       expect((await api.put("/api/documents/d", { type: "Assemblées Générales" })).status).toBe(409);
     }, {}, seedDocuments([{ id: "d", name: "Avis", type: written, source: "manuel", date: "2025-08-10" }], [written]));
+  });
+});
+
+describe("type « Assurance habitation »", () => {
+  it("existe d'office, ne peut être ni renommé ni supprimé", async () => {
+    await withStorages(async ({ api }) => {
+      const t = (await types(api)).find((x) => x.name === HOME);
+      expect(t.locked).toContain("« Montant à payer »");
+      expect((await api.put(`/api/document-types/${t.id}`, { name: "Impôts" })).status).toBe(409);
+      expect((await api.del(`/api/document-types/${t.id}`)).status).toBe(409);
+    });
+  });
+
+  it("le type d'un avis ne change pas, et aucun document ne peut y passer", async () => {
+    await withStorages(async ({ api }) => {
+      const pid = await firstProperty(api);
+      const notice = (await addManual(api, pid, { type: HOME, name: "Avis" })).body.id;
+      const other = (await addManual(api, pid, { body: pdfWithLines(["autre"]) })).body.id;
+      const out = await api.put(`/api/documents/${notice}`, { type: TYPE });
+      expect([out.status, out.body.error]).toEqual([409, "Le type d'un avis d'assurance habitation ne peut pas être changé."]);
+      const into = await api.put(`/api/documents/${other}`, { type: HOME });
+      expect([into.status, into.body.error])
+        .toEqual([409, "Le type « Assurance habitation » se choisit uniquement à l'ajout d'un document."]);
+    });
+  });
+
+  it("un type déjà créé à la main avec des documents est reconnu, sans second type", async () => {
+    const written = HOME.toLowerCase();
+    await withStorages(async ({ api }) => {
+      const found = (await types(api)).filter((x) => x.name.toLowerCase() === written);
+      expect(found.map((x) => [x.name, x.documentCount, x.locked !== null])).toEqual([[written, 1, true]]);
+    }, {}, seedDocuments([{ id: "d", name: "Avis", type: written, source: "manuel", date: "2026-07-06" }], [written]));
   });
 });
 

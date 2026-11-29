@@ -4,17 +4,17 @@ import { processDocuments, readPdfItems, recordExpense, type ExpenseReport } fro
 import { listDocuments, type StoredDocument } from "./documentRepository";
 import { analyzeTaxNotice } from "./pdfAnalysis";
 import { localPath } from "./storagePaths";
-import { isTaxNoticeType, TAX_CATEGORY } from "./taxNotice";
+import { noticeKindOf, TAX_NOTICE } from "./noticeTypes";
 
 async function processTaxNotice(doc: StoredDocument): Promise<boolean> {
   const { cents, date } = analyzeTaxNotice(await readPdfItems(fs.readFileSync(localPath(doc.relPath))));
   // shared : un même avis en deux fichiers différents ne donne qu'une dépense
-  return recordExpense(doc.id, { category: TAX_CATEGORY, date, cents }, { shared: true });
+  return recordExpense(doc.id, { category: TAX_NOTICE.category, date, cents }, { shared: true });
 }
 
 /** Traite les avis qui attendent leur dépense, ou seulement `onlyId`. */
 export async function createTaxNoticeExpenses(report: ExpenseReport, onlyId?: string): Promise<void> {
   const notices = listDocuments().filter((d) =>
-    d.source === "manuel" && isTaxNoticeType(d.type) && (!onlyId || d.id === onlyId));
+    d.source === "manuel" && noticeKindOf(d.type) === TAX_NOTICE && (!onlyId || d.id === onlyId));
   await processDocuments(report, notices.map((d) => d.id), processTaxNotice);
 }

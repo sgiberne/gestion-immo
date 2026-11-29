@@ -19,7 +19,7 @@ describe("typeForFolder", () => {
     expect(typeForFolder("assemblées générales ")).toBe("Assemblées Générales");
     run("UPDATE document_types SET name = 'AG' WHERE name = 'Assemblées Générales'");
     expect(typeForFolder("Assemblées générales")).toBe("AG");
-    expect(listTypes()).toHaveLength(4);
+    expect(listTypes()).toHaveLength(5);
   });
 });
 

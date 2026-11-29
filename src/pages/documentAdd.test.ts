@@ -16,14 +16,19 @@ describe("types du formulaire d'ajout", () => {
   });
 
   it("ne présélectionne jamais le type verrouillé", () => {
-    expect(addFormOptions(["Avis", "B"], null, "Avis")).toContain('value="B" selected');
-    expect(addFormOptions(["Avis", "B"], null, "Avis")).not.toContain('value="Avis" selected');
+    expect(addFormOptions(["Avis", "B"], null, ["Avis"])).toContain('value="B" selected');
+    expect(addFormOptions(["Avis", "B"], null, ["Avis"])).not.toContain('value="Avis" selected');
     // seul type disponible : il faut le choisir
-    expect(addFormOptions(["Avis"], null, "Avis")).toContain("à choisir");
+    expect(addFormOptions(["Avis"], null, ["Avis"])).toContain("à choisir");
     // choisi par l'utilisateur : conservé
-    expect(addFormOptions(["Avis", "B"], "Avis", "Avis")).toContain('value="Avis" selected');
+    expect(addFormOptions(["Avis", "B"], "Avis", ["Avis"])).toContain('value="Avis" selected');
     // seul type, déjà choisi : le choix vide reste proposé, pour qu'« Annuler » y revienne
-    expect(addFormOptions(["Avis"], "Avis", "Avis")).toContain("à choisir");
-    expect(addFormOptions(["Avis"], "Avis", "Avis")).toContain('value="Avis" selected');
+    expect(addFormOptions(["Avis"], "Avis", ["Avis"])).toContain("à choisir");
+    expect(addFormOptions(["Avis"], "Avis", ["Avis"])).toContain('value="Avis" selected');
+  });
+
+  it("avec plusieurs types verrouillés, présélectionne le premier libre", () => {
+    const html = addFormOptions(["Assurance habitation", "Avis", "B"], null, ["Assurance habitation", "Avis"]);
+    expect(html).toContain('value="B" selected');
   });
 });

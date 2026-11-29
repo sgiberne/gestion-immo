@@ -31,10 +31,10 @@ function expenseCell(expense: DocumentRow["expense"]): string {
   return `<span class="error">⚠ ${escapeHtml(expense.error ?? "échec")}</span>`;
 }
 
-function rowHtml(d: DocumentRow, { types, lockedType }: DocumentList, pending?: string): string {
+function rowHtml(d: DocumentRow, { types, lockedTypes }: DocumentList, pending?: string): string {
   return `<tr>
     <td>${frOrDash(d.docDate)}</td>
-    <td>${typeCell(d, types, lockedType, pending)}</td>
+    <td>${typeCell(d, types, lockedTypes, pending)}</td>
     <td><a href="/api/documents/${encodeURIComponent(d.id)}/file" target="_blank" rel="noopener">${escapeHtml(d.name)}</a></td>
     <td>${d.source}</td>
     <td>${frDate(d.addedDate)}</td>
@@ -134,7 +134,7 @@ export async function renderDocuments(box: HTMLElement): Promise<void> {
   const reload = async (): Promise<void> => {
     data = await api<DocumentList>(url);
     draw();
-    setTypeOptions($(box, "#add"), data.types, data.lockedType.name);
+    setTypeOptions($(box, "#add"), data.types, data.lockedTypes.map((l) => l.name));
   };
   /** La page ouverte vaut « vu » : la pastille du menu et le pied de page se mettent à jour. */
   const markSeen = async (): Promise<void> => {

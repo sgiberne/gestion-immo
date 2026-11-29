@@ -14,7 +14,7 @@ import { requireProperty } from "../repository";
 import { isPresent } from "../storage";
 import { backupPath, localPath } from "../storagePaths";
 import { syndicPropertyId } from "../syndicDownload";
-import { isTaxNoticeType, TAX_NOTICE_REASON, TAX_NOTICE_TYPE } from "../taxNotice";
+import { noticeKindOf } from "../noticeTypes";
 import { createTaxNoticeExpenses } from "../taxNoticeExpenses";
 import { cleanId, cleanName, HttpError, isDate } from "../validation";
 
@@ -45,8 +45,11 @@ storedDocumentsRouter.get("/properties/:pid/documents", (req, res) => {
   res.json({
     documents: listDocuments(req.params.pid).map((d) => view(d, secondStorage === "ok")),
     types,
-    // le nom tel qu'écrit dans la base ; ce type existe toujours
-    lockedType: { name: types.find(isTaxNoticeType) ?? TAX_NOTICE_TYPE, reason: TAX_NOTICE_REASON },
+    // les noms tels qu'écrits dans la base ; ces types existent toujours
+    lockedTypes: types.flatMap((name) => {
+      const kind = noticeKindOf(name);
+      return kind ? [{ name, reason: kind.reason }] : [];
+    }),
     secondStorage,
     syndicPropertyId: syndicPropertyId(),
     syndicConfigured: isExternalConfigured(),
@@ -83,8 +86,9 @@ async function addDocument(req: express.Request, res: express.Response): Promise
   const same = findSameContent(pid, data, keyOk);
   if (same) {
     // avis ajouté sous un autre type : il faut le supprimer, la liste ne permet pas de le requalifier
-    const retype = same.source === "manuel" && isTaxNoticeType(type) && !isTaxNoticeType(same.type)
-      ? " Il a un autre type : supprimez-le puis rajoutez le fichier comme avis de taxes foncières." : "";
+    const kind = noticeKindOf(type);
+    const retype = same.source === "manuel" && kind && noticeKindOf(same.type) !== kind
+      ? ` Il a un autre type : supprimez-le puis rajoutez le fichier comme ${kind.asNotice}.` : "";
     throw new HttpError(409, `Ce document est déjà présent : « ${same.name} ».${retype}`);
   }
   const doc = storeDocument({
@@ -144,9 +148,10 @@ storedDocumentsRouter.put("/documents/syndic-property", (req, res) => {
 });
 
 function assertUnlockedTypeChange(from: string, to: string): void {
-  if (isTaxNoticeType(from)) throw new HttpError(409, "Le type d'un avis de taxes foncières ne peut pas être changé.");
-  if (isTaxNoticeType(to))
-    throw new HttpError(409, `Le type « ${TAX_NOTICE_TYPE} » se choisit uniquement à l'ajout d'un document.`);
+  const source = noticeKindOf(from);
+  if (source) throw new HttpError(409, `Le type d'un ${source.asNotice} ne peut pas être changé.`);
+  const target = noticeKindOf(to);
+  if (target) throw new HttpError(409, `Le type « ${target.type} » se choisit uniquement à l'ajout d'un document.`);
 }
 
 storedDocumentsRouter.put("/documents/:id", (req, res) => {

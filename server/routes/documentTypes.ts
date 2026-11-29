@@ -6,12 +6,12 @@ import { snapshotDatabase } from "../dbSnapshot";
 import { moveToType } from "../documentMove";
 import { listDocuments } from "../documentRepository";
 import { addType, assertNameFree, listTypes, requireType, type DocumentType } from "../documentTypes";
-import { isTaxNoticeType, TAX_NOTICE_REASON } from "../taxNotice";
+import { noticeKindOf } from "../noticeTypes";
 import { cleanName, HttpError } from "../validation";
 
 export const documentTypesRouter = Router();
 
-const lockReason = (name: string): string | null => (isTaxNoticeType(name) ? TAX_NOTICE_REASON : null);
+const lockReason = (name: string): string | null => noticeKindOf(name)?.reason ?? null;
 
 function requireUnlockedType(id: string): DocumentType {
   const type = requireType(id);
