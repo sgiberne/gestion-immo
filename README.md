@@ -11,7 +11,7 @@ Application personnelle de suivi du coût de logements : dépenses et rentrées,
 - Graphiques (histogramme et camemberts) sur la page d'accueil, et évolution d'une catégorie année par année.
 - Export et import JSON (import en fusion, sans suppression).
 - Sauvegarde quotidienne automatique de la base (au démarrage et tant que le serveur tourne).
-- Documents de chaque logement (PDF) : liste par année, ajout manuel, téléchargement quotidien depuis le site du syndic, types à votre main (renommer un type déplace les fichiers).
+- Documents de chaque logement (PDF) : liste par année, case « Imprimé » à cocher à la main, ajout manuel, téléchargement quotidien depuis le site du syndic, types à votre main (renommer un type déplace les fichiers).
 - Double sauvegarde : documents et base sont copiés sur un second stockage (clé USB), avec alerte s'il manque.
 - Les appels de fonds du syndic créent automatiquement leur dépense.
 - Un « Avis de taxes foncières » ajouté à la main crée sa dépense (« Somme à payer », à la date limite de paiement), un document « Assurance habitation » aussi (« Montant à payer », à la date « avant le »). Une règle récurrente existante (taxe foncière ou assurance) n'est pas touchée : supprimez-la sur la page des opérations récurrentes pour éviter les doublons. Ces deux types ne peuvent être ni renommés ni supprimés.

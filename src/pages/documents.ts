@@ -6,6 +6,7 @@ import { current, state } from "../state";
 import type { DocumentList, DocumentRow, SyncReport } from "../types";
 import { $, escapeHtml, fmt, frDate, handler, today } from "../util";
 import { renderAddForm, setTypeOptions } from "./documentAdd";
+import { loadUnovertaken, printedCell, storePrinted } from "./documentPrinted";
 import { typeCell } from "./documentTypeCell";
 import { renderTypes } from "./documentTypes";
 
@@ -31,7 +32,7 @@ function expenseCell(expense: DocumentRow["expense"]): string {
   return `<span class="error">⚠ ${escapeHtml(expense.error ?? "échec")}</span>`;
 }
 
-function rowHtml(d: DocumentRow, { types, lockedTypes }: DocumentList, pending?: string): string {
+function rowHtml(d: DocumentRow, { types, lockedTypes }: DocumentList, pending?: string, printing?: boolean): string {
   return `<tr>
     <td>${frOrDash(d.docDate)}</td>
     <td>${typeCell(d, types, lockedTypes, pending)}</td>
@@ -41,6 +42,7 @@ function rowHtml(d: DocumentRow, { types, lockedTypes }: DocumentList, pending?:
     <td>${mark(d.local)}</td>
     <td>${mark(d.backup)}</td>
     <td>${expenseCell(d.expense)}</td>
+    <td>${printedCell(d, printing)}</td>
     <td class="num">${d.source === "manuel"
       ? `<button type="button" class="ghost danger" data-delete="${escapeHtml(d.id)}" title="Supprimer">✕</button>` : ""}</td>
   </tr>`;
@@ -78,7 +80,7 @@ export async function renderDocuments(box: HTMLElement): Promise<void> {
       <div class="pager" id="pager"></div>
       <div class="table-scroll"><table>
         <thead><tr><th>Date doc.</th><th>Type</th><th>Nom</th><th>Source</th><th>Ajouté le</th>
-          <th>Local</th><th>2ᵉ</th><th>Dépense</th><th></th></tr></thead>
+          <th>Local</th><th>2ᵉ</th><th>Dépense</th><th>Imprimé</th><th></th></tr></thead>
         <tbody id="rows"></tbody>
       </table></div>
     </section>`;
@@ -104,6 +106,8 @@ export async function renderDocuments(box: HTMLElement): Promise<void> {
 
   /** Types en cours d'application, par document : ces listes restent grisées sur le choix fait, même redessinées. */
   const applying = new Map<string, string>();
+  /** De même pour les coches « Imprimé » en cours d'enregistrement. */
+  const printing = new Map<string, boolean>();
 
   const drawList = (): void => {
     const years = yearsOf(data.documents);
@@ -123,16 +127,18 @@ export async function renderDocuments(box: HTMLElement): Promise<void> {
          <span class="muted">${shown.length} document(s)</span>`
       : "";
     $(box, "#rows").innerHTML = shown.length
-      ? shown.map((d) => rowHtml(d, data, applying.get(d.id))).join("")
-      : `<tr><td colspan="9" class="empty">Aucun document.</td></tr>`;
+      ? shown.map((d) => rowHtml(d, data, applying.get(d.id), printing.get(d.id))).join("")
+      : `<tr><td colspan="10" class="empty">Aucun document.</td></tr>`;
   };
 
   const draw = (): void => {
     drawNotices();
     drawList();
   };
+  /** Coches enregistrées depuis l'ouverture de la page. */
+  let saves = 0;
   const reload = async (): Promise<void> => {
-    data = await api<DocumentList>(url);
+    data = await loadUnovertaken(() => api<DocumentList>(url), () => saves);
     draw();
     setTypeOptions($(box, "#add"), data.types, data.lockedTypes.map((l) => l.name));
   };
@@ -232,7 +238,49 @@ export async function renderDocuments(box: HTMLElement): Promise<void> {
     });
   }));
 
+  /** Seule la case change : la liste n'est pas rechargée, le focus et la position dans la page restent en place. */
+  const savePrinted = async (input: HTMLInputElement): Promise<void> => {
+    const id = input.dataset.printed ?? "";
+    const row = (): DocumentRow | undefined => data.documents.find((d) => d.id === id);
+    const printed = input.checked;
+    const focused = document.activeElement === input;
+    printing.set(id, printed);
+    input.disabled = true;
+    // clic ou touche pendant l'enregistrement : l'utilisateur est passé à autre chose, on ne lui reprend pas le focus
+    let left = false;
+    const onLeave = (): void => { left = true; };
+    const leaving = ["pointerdown", "keydown"] as const;
+    leaving.forEach((type) => document.addEventListener(type, onLeave));
+    await attempt(() => storePrinted(row, printed, async () => {
+      try {
+        await api(`/api/documents/${encodeURIComponent(id)}/printed`, "PUT", { printed });
+      } finally {
+        saves++; // même sans réponse : le serveur a pu enregistrer
+      }
+    }, async () => {
+      // seule cette ligne est reprise : le reste de la mémoire doit rester conforme au tableau affiché
+      const fresh = (await api<DocumentList>(url)).documents.find((d) => d.id === id);
+      const doc = row();
+      if (!fresh) data.documents = data.documents.filter((d) => d.id !== id);
+      else if (doc) doc.printed = fresh.printed;
+    }));
+    leaving.forEach((type) => document.removeEventListener(type, onLeave));
+    printing.delete(id);
+    if (!row()) drawList(); // document supprimé entre-temps : sa ligne disparaît
+    // la liste a pu être redessinée entre-temps : on cherche la case affichée maintenant
+    const shown = box.querySelector<HTMLInputElement>(`input[data-printed="${CSS.escape(id)}"]`);
+    if (shown) {
+      shown.checked = row()?.printed ?? false; // en cas d'échec, l'état enregistré
+      shown.disabled = false;
+      // désactivée, elle a perdu le focus : on le rend, sauf si l'utilisateur est parti ailleurs
+      if (focused && !left && document.activeElement === document.body) shown.focus({ preventScroll: true });
+    }
+    window.dispatchEvent(new Event("documents-changed")); // la base a été recopiée : pied de page
+  };
+
   $(box, "#rows").addEventListener("change", handler(async (ev) => {
+    const input = (ev.target as HTMLElement).closest<HTMLInputElement>("input[data-printed]");
+    if (input) return savePrinted(input);
     const select = (ev.target as HTMLElement).closest<HTMLSelectElement>("select[data-type]");
     if (!select) return;
     const id = select.dataset.type ?? "";
