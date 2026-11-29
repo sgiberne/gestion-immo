@@ -37,6 +37,17 @@ export const isDate = (v: unknown): v is string =>
   typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) &&
   new Date(v).toISOString().startsWith(v);
 
+/** Pourcentage saisi (« 33,33 », « 50 % ») en centièmes de pour cent ; null s'il est vide (= 100 %). */
+export function cleanShare(v: unknown): number | null {
+  if (v === null) return null;
+  const text = typeof v === "string" ? v.trim().replace(/\s*%$/, "") : undefined;
+  if (text === "") return null;
+  const share = text && /^\d{1,3}([.,]\d{1,2})?$/.test(text) ? Math.round(Number(text.replace(",", ".")) * 100) : 0;
+  if (share < 1 || share > 10_000)
+    throw new HttpError(400, "La part doit être un pourcentage supérieur à 0 et au plus 100, avec deux décimales au plus.");
+  return share;
+}
+
 export function cleanRule(x: any) {
   const base = cleanEntry({ ...x, date: x?.startDate, id: undefined });
   if (typeof x.frequency !== "string" || !Object.hasOwn(STEP, x.frequency)) throw new HttpError(400, "Fréquence invalide.");

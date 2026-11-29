@@ -79,6 +79,13 @@ export function migrate(): void {
       expense_error    TEXT,
       seen             INTEGER NOT NULL DEFAULT 1
     );
+    -- Part d'un avis payée par un logement, en centièmes de pour cent (absente = 100 %)
+    CREATE TABLE IF NOT EXISTS type_shares (
+      type_id     TEXT NOT NULL,
+      property_id TEXT NOT NULL,
+      share       INTEGER NOT NULL CHECK (share BETWEEN 1 AND 10000),
+      PRIMARY KEY (type_id, property_id)
+    );
   `);
   createDocumentTypes();
   // Identifiant de cette base : il protège la sauvegarde d'une clé contre une autre base.

@@ -171,10 +171,10 @@ export async function renderDocuments(box: HTMLElement): Promise<void> {
   const drawTypes = async (): Promise<void> => {
     if (typesBox.hidden) return;
     // saisie en cours dans la liste (nouveau nom ou modification) : on n'y touche pas
-    if (typesBox.querySelector(".edit") || typesBox.querySelector<HTMLInputElement>(".add-form input")?.value) return;
+    if (typesBox.querySelector(".edit, .share:focus") || typesBox.querySelector<HTMLInputElement>(".add-form input")?.value) return;
     const child = document.createElement("div");
     typesBox.replaceChildren(child);
-    await attempt(() => renderTypes(child, async () => {
+    await attempt(() => renderTypes(child, property, async () => {
       await reload();
       window.dispatchEvent(new Event("documents-changed"));
     }));

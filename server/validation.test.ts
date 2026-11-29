@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { validEntry, validRule } from "./fixtures/data";
-import { cleanEntry, cleanId, cleanName, cleanRule, HttpError } from "./validation";
+import { cleanEntry, cleanId, cleanName, cleanRule, HttpError, cleanShare } from "./validation";
 
 /** Exécute fn et renvoie le statut HTTP de l'erreur levée (ou null si rien n'est levé). */
 function status(fn: () => unknown): number | null {
@@ -139,5 +139,18 @@ describe("cleanRule", () => {
 
   it("refuse une valeur nulle", () => {
     expect(status(() => cleanRule(null))).toBe(400);
+  });
+});
+
+describe("cleanShare", () => {
+  it("lit un pourcentage en centièmes, virgule ou point", () => {
+    for (const [text, share] of [["50", 5000], ["33,33", 3333], ["33.33", 3333], [" 50 ", 5000], ["50 %", 5000],
+      ["100", 10000], ["0,01", 1]] as const) expect(cleanShare(text)).toBe(share);
+    for (const empty of ["", "  ", null]) expect(cleanShare(empty)).toBeNull();
+  });
+
+  it("refuse le reste", () => {
+    for (const bad of ["0", "101", "100,01", "1,234", "abc", "-5", 50, undefined])
+      expect(() => cleanShare(bad), String(bad)).toThrow(/La part doit être/);
   });
 });

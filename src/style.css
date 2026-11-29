@@ -81,6 +81,9 @@ td input.edit { width: 100%; box-sizing: border-box; }
 .tooltip { position: absolute; pointer-events: none; background: #111827; color: #fff; padding: 6px 10px; border-radius: 6px; font-size: .8rem; white-space: nowrap; z-index: 10; }
 .badge { display: inline-block; font-size: .75rem; font-weight: 600; padding: 0 6px; border-radius: 999px; background: #e5e7eb; color: #374151; }
 
+/* Part d'un type d'avis */
+input.share { width: 5rem; }
+
 /* Évolution par année */
 #yearly-category { max-width: 100%; min-width: 0; }
 .yearly th, .yearly td { border: 0; padding: 4px 8px; }

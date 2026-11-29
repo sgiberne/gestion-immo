@@ -35,6 +35,7 @@ propertiesRouter.delete("/properties/:id", (req, res) => {
   tx(() => {
     run("DELETE FROM recurrences WHERE property_id = ?", req.params.id);
     run("DELETE FROM categories WHERE property_id = ?", req.params.id);
+    run("DELETE FROM type_shares WHERE property_id = ?", req.params.id);
     run("DELETE FROM properties WHERE id = ?", req.params.id);
   });
   res.status(204).end();

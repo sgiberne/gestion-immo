@@ -15,6 +15,9 @@ export interface ManagerOptions {
   addLabel: string;
   confirmDelete: string;
   footer?(): string; // texte sous le tableau, relu à chaque affichage
+  /** Colonne supplémentaire saisissable (champs `input.share` portant `data-share` = id). */
+  /** `save` renvoie la valeur enregistrée, telle qu'à réafficher. */
+  column?: { title: string; cell(id: string): string; save(id: string, value: string): Promise<string> };
   load(): Promise<Item[]>;
   add(name: string): Promise<void>;
   rename(id: string, name: string): Promise<void>;
@@ -29,17 +32,21 @@ export async function renderNameManager(box: HTMLElement, o: ManagerOptions): Pr
 
   const disabled = (reason?: string): string => (reason ? `disabled title="${escapeHtml(reason)}"` : "");
 
+  const extra = (id: string): string => (o.column ? `<td>${o.column.cell(id)}</td>` : "");
+
   const rowHtml = (it: Item): string =>
     editing === it.id
       ? `<tr>
           <td><input class="edit" maxlength="80" value="${escapeHtml(it.name)}" /></td>
           <td>${escapeHtml(it.info)}</td>
+          ${extra(it.id)}
           <td class="num"><button data-act="save" data-id="${it.id}">Enregistrer</button>
             <button class="ghost" data-act="cancel">Annuler</button></td>
         </tr>`
       : `<tr>
           <td>${escapeHtml(it.name)}</td>
           <td>${escapeHtml(it.info)}</td>
+          ${extra(it.id)}
           <td class="num">
             <button class="ghost" data-act="edit" data-id="${it.id}" ${disabled(it.locked)}>Modifier</button>
             <button class="ghost danger" data-act="delete" data-id="${it.id}" ${disabled(it.locked ?? it.blocked)}>Supprimer</button>
@@ -57,10 +64,10 @@ export async function renderNameManager(box: HTMLElement, o: ManagerOptions): Pr
         </form>
       </section>
       <section class="card">
-        <table>
-          <thead><tr><th>Nom</th><th>Utilisation</th><th></th></tr></thead>
+        <div class="table-scroll"><table>
+          <thead><tr><th>Nom</th><th>Utilisation</th>${o.column ? `<th>${escapeHtml(o.column.title)}</th>` : ""}<th></th></tr></thead>
           <tbody>${items.map(rowHtml).join("")}</tbody>
-        </table>
+        </table></div>
         ${o.footer ? `<p class="muted">${escapeHtml(o.footer())}</p>` : ""}
       </section>`;
     if (editing) $<HTMLInputElement>(box, ".edit").focus();
@@ -79,6 +86,29 @@ export async function renderNameManager(box: HTMLElement, o: ManagerOptions): Pr
   };
 
   const save = (id: string): Promise<void> => apply(() => o.rename(id, $<HTMLInputElement>(box, ".edit").value));
+
+  // La colonne s'enregistre sans redessiner : la saisie en cours ailleurs (autre champ, nom) est conservée.
+  const saveColumn = async (id: string, input: HTMLInputElement): Promise<void> => {
+    const typed = input.value;
+    let saved = input.defaultValue;
+    try {
+      saved = await o.column!.save(id, typed);
+    } catch (err) {
+      alert((err as Error).message);
+    }
+    // le tableau a pu être redessiné entre-temps ; une nouvelle frappe dans ce champ est laissée telle quelle
+    const current = box.querySelector<HTMLInputElement>(`input.share[data-share="${CSS.escape(id)}"]`);
+    if (!current) return;
+    const untouched = current !== input || current.value === typed;
+    current.defaultValue = saved;
+    if (untouched) current.value = saved;
+  };
+
+  box.addEventListener("change", (ev) => {
+    const input = ev.target as HTMLInputElement;
+    const id = input.dataset.share;
+    if (o.column && id !== undefined) void saveColumn(id, input);
+  });
 
   box.addEventListener("submit", (ev) => {
     ev.preventDefault();

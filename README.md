@@ -15,6 +15,7 @@ Application personnelle de suivi du coût de logements : dépenses et rentrées,
 - Double sauvegarde : documents et base sont copiés sur un second stockage (clé USB), avec alerte s'il manque.
 - Les appels de fonds du syndic créent automatiquement leur dépense.
 - Un « Avis de taxes foncières » ajouté à la main crée sa dépense (« Somme à payer », à la date limite de paiement). Une règle récurrente « Taxe foncière » existante n'est pas touchée : supprimez-la sur la page des opérations récurrentes pour éviter les doublons. Ce type ne peut être ni renommé ni supprimé.
+- Chaque logement peut ne payer qu'une part d'un avis (en pour cent, dans « Types de documents ») ; changer la part ne modifie pas les dépenses déjà créées.
 - Un fichier déjà présent dans un logement ne peut pas y être ajouté une seconde fois.
 
 ## Prérequis

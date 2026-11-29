@@ -7,7 +7,9 @@ import { moveToType } from "../documentMove";
 import { listDocuments } from "../documentRepository";
 import { addType, assertNameFree, listTypes, requireType, type DocumentType } from "../documentTypes";
 import { noticeKindOf } from "../noticeTypes";
-import { cleanName, HttpError } from "../validation";
+import { requireProperty } from "../repository";
+import { listShares, setShare } from "../typeShares";
+import { cleanName, cleanShare, HttpError } from "../validation";
 
 export const documentTypesRouter = Router();
 
@@ -48,6 +50,21 @@ documentTypesRouter.delete("/document-types/:id", (req, res) => {
   if (listTypes().some((t) => t.id === type.id && t.documentCount > 0))
     throw new HttpError(409, "Ce type contient des documents : suppression impossible.");
   run("DELETE FROM document_types WHERE id = ?", type.id);
+  snapshotDatabase(secondStorageDir);
+  res.status(204).end();
+});
+
+// Part de chaque type d'avis payée par un logement.
+documentTypesRouter.get("/properties/:pid/type-shares", (req, res) => {
+  requireProperty(req.params.pid);
+  res.json(listShares(req.params.pid));
+});
+
+documentTypesRouter.put("/properties/:pid/type-shares/:typeId", (req, res) => {
+  const { pid, typeId } = req.params;
+  requireProperty(pid);
+  if (!noticeKindOf(requireType(typeId).name)) throw new HttpError(409, "Ce type ne crée pas de dépense.");
+  setShare(pid, typeId, cleanShare((req.body as { share?: unknown } | undefined)?.share));
   snapshotDatabase(secondStorageDir);
   res.status(204).end();
 });

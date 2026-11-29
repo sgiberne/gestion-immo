@@ -44,4 +44,6 @@ export interface DocumentList {
   lastCheckError: string | null;
 }
 export interface SyncReport { downloaded: number; restored: number; copied: number; expenses: number; errors: string[] }
+/** Part en centièmes de pour cent ; null = 100 %. */
+export interface TypeShare { typeId: string; share: number | null }
 export interface DocumentType { id: string; name: string; documentCount: number; locked: string | null }
