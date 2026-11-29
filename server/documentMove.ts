@@ -1,7 +1,6 @@
 // Changement de type : les fichiers sont copiés au nouvel emplacement, la base est mise à jour, puis les
 // anciens sont effacés. Une coupure peut laisser un fichier en double, jamais en perdre un. Tout est
 // synchrone : aucun ajout ni synchronisation ne s'intercale.
-import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { secondStorageDir } from "./config";
@@ -9,6 +8,7 @@ import { tx } from "./db";
 import { documentRelPath } from "./documentPaths";
 import { listDocuments, updateDocument, type StoredDocument } from "./documentRepository";
 import { isOwnCopy, keyState } from "./documentStore";
+import { matchFolderCase } from "./folderCase";
 import { copyFileAtomic, isPresent } from "./storage";
 import { backupPath, localPath } from "./storagePaths";
 import { HttpError } from "./validation";
@@ -59,28 +59,6 @@ function removeOld(file: string): void {
     fs.rmdirSync(path.dirname(file));
   } catch {
     // dossier non vide : on le garde
-  }
-}
-
-const sameName = (a: string, b: string): boolean => a.normalize("NFC") === b.normalize("NFC");
-
-/**
- * Sur un disque qui ignore la casse (Mac, clé), le dossier du type peut exister sous une autre casse que celle
- * enregistrée : on le renomme, en deux temps, pour que la base dise vrai aussi sur un disque qui la distingue.
- */
-function matchFolderCase(folder: string): void {
-  const parent = path.dirname(folder);
-  const wanted = path.basename(folder);
-  try {
-    const entries = fs.readdirSync(parent);
-    if (entries.some((e) => sameName(e, wanted))) return;
-    const other = entries.find((e) => sameName(e.toLowerCase(), wanted.toLowerCase()));
-    if (!other) return;
-    const middle = path.join(parent, `.move-${randomUUID().slice(0, 8)}`);
-    fs.renameSync(path.join(parent, other), middle);
-    fs.renameSync(middle, folder);
-  } catch (err) {
-    console.warn("Casse du dossier non corrigée :", folder, err instanceof Error ? err.message : err);
   }
 }
 
