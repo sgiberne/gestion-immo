@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { backupDatabase } from "./dailyBackup";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { backupDatabase, startDailyBackups } from "./dailyBackup";
 
 let dir: string;
 let dbFile: string;
@@ -43,5 +43,28 @@ describe("backupDatabase", () => {
     expect(dbs).toContain(today());
     expect(dbs).not.toContain("immo-2020-01-01.db");
     expect(fs.existsSync(path.join(backupDir, "notes.txt"))).toBe(true);
+  });
+});
+
+describe("startDailyBackups", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("sauvegarde chaque nouveau jour tant que le serveur tourne", () => {
+    vi.useFakeTimers({ now: new Date("2026-03-01T12:00:00Z") });
+    fs.writeFileSync(dbFile, "x");
+    startDailyBackups(dbFile, backupDir);
+    expect(fs.readdirSync(backupDir)).toEqual([]); // la copie du démarrage est faite à part
+    vi.advanceTimersByTime(48 * 3_600_000);
+    expect(fs.readdirSync(backupDir).sort()).toEqual(["immo-2026-03-01.db", "immo-2026-03-02.db", "immo-2026-03-03.db"]);
+  });
+
+  it("continue après une copie en échec", () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    fs.writeFileSync(dbFile, "x");
+    startDailyBackups(dbFile, path.join(dir, "absent"));
+    expect(() => vi.advanceTimersByTime(2 * 3_600_000)).not.toThrow();
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
   });
 });

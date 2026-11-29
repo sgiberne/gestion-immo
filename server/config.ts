@@ -9,8 +9,8 @@ export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 const envFile = path.join(root, ".env");
 if (fs.existsSync(envFile)) process.loadEnvFile(envFile);
 
-export const dataDir = process.env.DATA_DIR ?? path.join(root, "data");
+export const dataDir = process.env.DATA_DIR || path.join(root, "data");
 export const backupDir = path.join(dataDir, "backups");
 export const dbFile = path.join(dataDir, "immo.db");
 export const distDir = path.join(root, "dist");
-export const port = Number(process.env.PORT ?? 3000);
+export const port = Number(process.env.PORT || 3000);

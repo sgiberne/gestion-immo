@@ -24,7 +24,7 @@ préparation de la carte SD (Raspberry Pi Imager).
 ## Contraintes
 
 - Raspberry Pi OS Lite 64 bits, SSH activé.
-- Node ≥ 22.5 (`node:sqlite`) : Node 24 via NodeSource.
+- Node ≥ 22.13 (`node:sqlite`, `pdfjs-dist`) : Node 24 via NodeSource.
 - Dépôt GitHub public : le Raspberry le clone sans identifiants.
 - `vite` et `tsx` sont des dépendances de développement : `npm ci` complet.
 
@@ -36,16 +36,17 @@ Les propositions ci-dessous sont les miennes, à corriger au besoin.
 - **Ce qui est déployé** : `origin/main`. La commande s'arrête si des commits ne sont pas poussés et
   avertit seulement s'il reste des modifications non commitées.
 - **Fichiers** : `deploy/deploy.sh` (Mac) envoie `deploy/remote.sh` au Raspberry par SSH.
-  Le mot de passe `sudo` peut être demandé.
-- **Première fois** : installe `git` et Node, clone dans `~/gestion-immo`, crée le service systemd
-  `gestion-immo` (démarrage automatique, port 3000).
-- **Mise à jour** : arrêter le service, copier `data/immo.db` dans `data/backups-maj/`
-  (10 conservées ; dossier à part pour ne pas entrer dans la rotation des 30 sauvegardes
-  quotidiennes), récupérer le code, `npm ci`, construire, redémarrer.
-- **Démarrage** : le service lance le serveur sans reconstruire ; le build a lieu au déploiement.
-- **Vérification** : l'API doit répondre après le redémarrage. Sinon, retour au commit précédent,
-  reconstruction, redémarrage, et affichage des journaux. La base n'est **pas** restaurée
-  automatiquement ; le chemin de la copie est affiché.
+- **Première fois** : installe `git` et Node, clone le dépôt, crée le service systemd **utilisateur**
+  `gestion-immo` (port 3000, démarrage avec le Raspberry grâce à `enable-linger`). `sudo` ne sert
+  qu'à cette étape.
+- **Disposition** : un dossier complet par version dans `~/gestion-immo/releases/`, un lien `current`
+  vers la version en service, `data/` et `.env` partagés.
+- **Mise à jour** : préparer la nouvelle version à part pendant que l'ancienne tourne, arrêter le
+  service, copier `data/immo.db` dans `data/backups-maj/` (10 conservées ; dossier à part pour ne pas
+  entrer dans la rotation des 30 sauvegardes quotidiennes), basculer le lien, redémarrer.
+- **Vérification** : l'API doit répondre après le redémarrage. Sinon, retour à la dernière version
+  qui a répondu (sans réseau ni reconstruction) et affichage des journaux. La base n'est **pas**
+  restaurée automatiquement ; le chemin de la copie est affiché.
 - **Transfert des données existantes** : une seule fois, à la main, service arrêté
   (`data/immo.db` et `.env`). Commandes dans le README, pour éviter qu'un déploiement écrase la base.
 

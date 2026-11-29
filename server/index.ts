@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import { createApp } from "./app";
 import { backupDir, dbFile, port } from "./config";
-import { backupDatabase } from "./dailyBackup";
+import { backupDatabase, startDailyBackups } from "./dailyBackup";
 import { openDb } from "./db";
 import { startExternalWatch } from "./externalWatch";
 import { generateRecurrences } from "./recurrenceService";
@@ -14,5 +14,6 @@ openDb(dbFile);
 migrate();
 generateRecurrences();
 startExternalWatch();
+startDailyBackups(dbFile, backupDir);
 
 createApp().listen(port, () => console.log(`Gestion immo : http://localhost:${port}  (base : ${dbFile})`));

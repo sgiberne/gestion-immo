@@ -10,3 +10,15 @@ export function backupDatabase(dbFile: string, backupDir: string): void {
   const old = fs.readdirSync(backupDir).filter((f) => f.endsWith(".db")).sort().slice(0, -30);
   for (const f of old) fs.unlinkSync(path.join(backupDir, f));
 }
+
+/** Pour un serveur qui reste allumé : vérifie toutes les heures qu'une copie du jour existe.
+ *  Les accès à la base étant synchrones, la copie ne peut pas tomber au milieu d'une écriture. */
+export function startDailyBackups(dbFile: string, backupDir: string): void {
+  setInterval(() => {
+    try {
+      backupDatabase(dbFile, backupDir);
+    } catch (err) {
+      console.warn("Sauvegarde quotidienne impossible :", err instanceof Error ? err.message : err);
+    }
+  }, 3_600_000).unref();
+}
