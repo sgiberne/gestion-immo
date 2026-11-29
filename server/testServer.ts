@@ -60,7 +60,8 @@ export async function startTestServer(seed?: (dir: string) => void, env: Record<
   for (;;) {
     if (exited) throw new Error(`Le serveur s'est arrêté au démarrage :\n${output}`);
     try {
-      if ((await fetch(`${base}/api/properties`)).ok) break;
+      // une requête reste parfois sans réponse alors que le serveur écoute : on l'abandonne et on réessaie
+      if ((await fetch(`${base}/api/properties`, { signal: AbortSignal.timeout(5_000) })).ok) break;
     } catch {
       /* pas encore prêt */
     }
