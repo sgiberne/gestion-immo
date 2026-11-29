@@ -78,7 +78,7 @@ it("neutralise un titre hostile ou trop long", () => {
 ```
 
 - [ ] **Step 2 :** `npx vitest run server/documentPaths.test.ts` → échec (module absent).
-- [ ] **Step 3 :** écrire le module. `safeSegment` reprend `safeName` de `server/zip.ts`, normalise en NFC et coupe à 80 caractères **avant** de retirer points et espaces finaux. Ajouter les deux réglages à `config.ts`. Dans `testServer.ts`, ajouter `DOCUMENTS_DIR: ""` et `SECOND_STORAGE_DIR: ""` avant `...env`, pour ne jamais lire le vrai `.env`.
+- [ ] **Step 3 :** écrire le module. `safeSegment` reprend `safeName` de `server/zip.ts`, normalise en NFC et coupe à 80 caractères et 240 octets **avant** de retirer points et espaces finaux. Ajouter les deux réglages à `config.ts`. Dans `testServer.ts`, ajouter `DOCUMENTS_DIR: ""` et `SECOND_STORAGE_DIR: ""` avant `...env`, pour ne jamais lire le vrai `.env`.
 - [ ] **Step 4 :** relancer → vert.
 - [ ] **Step 5 :** commit « Documents : réglages des stockages et chemins ».
 
@@ -211,10 +211,10 @@ downloadFromSyndic(report: SyncReport, force: boolean): Promise<void>
 Règles :
 - Ordre : télécharger, restaurer, (dépenses, tâche 6), copier sur la clé, copier la base.
 - Une seule exécution à la fois. Un appel reçoit la promesse en cours ; un appel `force` pendant une exécution non forcée s'enchaîne après elle.
-- Le site n'est relevé que si `force` ou si la clé `syndic_checked` n'est pas la date du jour. Elle n'est enregistrée que si aucun téléchargement n'a échoué ; l'échec du relevé va dans `last_check_error` (effacée au succès).
-- Document connu (`externalId`) : retéléchargé seulement s'il manque des deux stockages. Inconnu : téléchargé, écrit, puis enregistré (type = nom du classeur, nom = titre).
+- Le site n'est relevé que si `force` ou si la clé `syndic_checked` n'est pas la date du jour. Elle n'est enregistrée que si aucun téléchargement n'a échoué ; `syndic_listed` est enregistrée dès qu'un relevé de la liste a réussi ; l'échec du relevé va dans `last_check_error` (effacée au succès).
+- Document connu (`externalId`) : retéléchargé seulement s'il manque des deux stockages, et sa taille enregistrée est alors mise à jour. Inconnu : téléchargé, écrit, puis enregistré (type = nom du classeur, nom = titre).
 - Choix du chemin, écriture et insertion se font sans `await` entre eux.
-- Nouveau (`seen = 0`) : faux au tout premier relevé (ni `syndic_checked` ni `last_check`) ; sinon repris de `external_documents` si l'id y figure ; sinon nouveau.
+- Nouveau (`seen = 0`) : faux au tout premier relevé (ni `syndic_listed` ni `last_check`, lus avant le relevé) ; sinon repris de `external_documents` si l'id y figure ; sinon nouveau.
 - Restaurer : local absent et clé présente → copie ; puis copier : local présent et clé absente → copie. Un échec par document ajoute « <nom> : <message> » à `errors`.
 - Fausse extension : `addDocument(id, title, date, lines?: string[])`.
 
@@ -231,6 +231,8 @@ Règles :
   - « site injoignable : `errors` et `lastCheckError` renseignés, les copies sur la clé ont quand même lieu ».
   - « nouveaux : rien au premier relevé, 1 après `addDocument`, 0 après `seen` ».
   - « refuse de supprimer un document du syndic (409) ».
+  - « un document toujours en échec ne bloque pas la pastille » : le relevé suivant signale 1 nouveau.
+  - « absent des deux stockages et de taille différente sur le site : retéléchargé, il redevient présent ».
 - [ ] **Step 2 :** échec. **Step 3 :** implémenter ; appeler `startDocumentSync()` dans `index.ts` (l'ancienne veille reste jusqu'à la tâche 7). **Step 4 :** vert.
 - [ ] **Step 5 :** commit « Documents : synchronisation avec le syndic et la clé ».
 

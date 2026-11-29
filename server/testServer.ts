@@ -29,7 +29,8 @@ export interface TestServer {
 /**
  * `seed` permet de préparer le dossier de données (ex. une ancienne base) avant le démarrage ;
  * `env` ajoute des variables d'environnement. Le site externe est désactivé par défaut (valeurs vides,
- * qui l'emportent sur le vrai fichier .env).
+ * qui l'emportent sur le vrai fichier .env), et les stockages
+ * de documents sont ceux par défaut, dans le dossier temporaire.
  */
 export async function startTestServer(seed?: (dir: string) => void, env: Record<string, string> = {}): Promise<TestServer> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "immo-test-"));
@@ -44,6 +45,8 @@ export async function startTestServer(seed?: (dir: string) => void, env: Record<
       SYNDIC_SITE_URL: "",
       SYNDIC_SITE_USER: "",
       SYNDIC_SITE_PASSWORD: "",
+      DOCUMENTS_DIR: "",
+      SECOND_STORAGE_DIR: "",
       ...env,
       PORT: String(port),
       DATA_DIR: dir,
