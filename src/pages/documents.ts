@@ -1,14 +1,13 @@
 // Page Documents : liste par année, synchronisation avec le syndic et la clé, ajout et suppression.
 import { api } from "../api";
 import { pickYear, yearsOf } from "../documentYears";
-import { operationLink } from "../hash";
 import { current } from "../state";
 import type { DocumentList, DocumentRow, SyncReport } from "../types";
-import { $, docDateText, escapeHtml, fmt, frDate, handler, today } from "../util";
+import { $, escapeHtml, handler, today } from "../util";
 import { renderAddForm, setTypeOptions } from "./documentAdd";
-import { loadUnovertaken, printedCell, storePrinted } from "./documentPrinted";
-import { sourceText, syndicWarnings } from "./documentSource";
-import { typeCell } from "./documentTypeCell";
+import { loadUnovertaken, storePrinted } from "./documentPrinted";
+import { documentRow } from "./documentRow";
+import { syndicWarnings } from "./documentSource";
 import { renderTypes } from "./documentTypes";
 
 const STORAGE_WARNINGS: Record<DocumentList["secondStorage"], string> = {
@@ -17,36 +16,6 @@ const STORAGE_WARNINGS: Record<DocumentList["secondStorage"], string> = {
   absent: "Clé de sauvegarde absente : les documents ne sont pas copiés pour l'instant.",
   "autre-base": "Cette clé contient la sauvegarde d'une autre base : rien n'y est lu ni écrit.",
 };
-
-const mark = (ok: boolean): string => (ok ? '<span class="yes">✓</span>' : '<span class="no">✗</span>');
-
-function expenseCell(expense: DocumentRow["expense"]): string {
-  if (!expense) return "—";
-  if (expense.status === "created") return fmt(expense.cents ?? 0);
-  if (expense.status === "existing") {
-    return expense.entryId
-      ? `<a href="${escapeHtml(operationLink(expense.entryId))}" title="Voir l'opération">déjà saisie</a>`
-      : "déjà saisie";
-  }
-  if (expense.status === "deleted") return "supprimée";
-  return `<span class="error">⚠ ${escapeHtml(expense.error ?? "échec")}</span>`;
-}
-
-function rowHtml(d: DocumentRow, { types, lockedTypes }: DocumentList, pending?: string, printing?: boolean): string {
-  return `<tr>
-    <td>${docDateText(d.docDate)}</td>
-    <td>${typeCell(d, types, lockedTypes, pending)}</td>
-    <td><a href="/api/documents/${encodeURIComponent(d.id)}/file" target="_blank" rel="noopener">${escapeHtml(d.name)}</a></td>
-    <td>${escapeHtml(sourceText(d))}</td>
-    <td>${frDate(d.addedDate)}</td>
-    <td>${mark(d.local)}</td>
-    <td>${mark(d.backup)}</td>
-    <td>${expenseCell(d.expense)}</td>
-    <td>${printedCell(d, printing)}</td>
-    <td class="num">${d.source === "manuel"
-      ? `<button type="button" class="ghost danger" data-delete="${escapeHtml(d.id)}" title="Supprimer">✕</button>` : ""}</td>
-  </tr>`;
-}
 
 function reportHtml(r: SyncReport): string {
   const summary = `Synchronisation terminée : ${r.downloaded} téléchargé(s), ${r.restored} restauré(s), ` +
@@ -112,7 +81,7 @@ export async function renderDocuments(box: HTMLElement): Promise<void> {
          <span class="muted">${shown.length} document(s)</span>`
       : "";
     $(box, "#rows").innerHTML = shown.length
-      ? shown.map((d) => rowHtml(d, data, applying.get(d.id), printing.get(d.id))).join("")
+      ? shown.map((d) => documentRow(d, data, applying.get(d.id), printing.get(d.id))).join("")
       : `<tr><td colspan="10" class="empty">Aucun document.</td></tr>`;
   };
 
