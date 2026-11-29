@@ -28,6 +28,8 @@ const sameFolder = (name: string, exceptId?: string): DocumentType | undefined =
   return rows<DocumentType>(SELECT).find((t) => t.id !== exceptId && folderKey(t.name) === key);
 };
 
+const looseKey = (name: string): string => folderKey(name).normalize("NFD").replace(/\p{M}/gu, "");
+
 /** Deux types ne peuvent pas partager un nom de dossier (casse ignorée). */
 export function assertNameFree(name: string, exceptId?: string): void {
   if (sameFolder(name, exceptId)) throw new HttpError(409, "Ce type existe déjà.");
@@ -42,13 +44,23 @@ export function addType(name: string, syndicFolder: string | null = null): Docum
 
 /** Nom du type des documents d'un classeur du syndic (suit les renommages), créé au besoin. */
 export function typeForFolder(folder: string): string {
-  // le site peut changer la casse ou les espaces d'un classeur : on compare comme des dossiers
-  const key = folderKey(folder);
-  const linked = rows<DocumentType>(SELECT).find((t) => t.syndicFolder !== null && folderKey(t.syndicFolder) === key);
-  if (linked) return linked.name;
   const name = folder.trim().slice(0, 80).trim() || "Sans classeur";
-  const same = sameFolder(name);
-  if (!same) return addType(name, folder).name;
-  if (!same.syndicFolder) run("UPDATE document_types SET syndic_folder = ? WHERE id = ?", folder, same.id);
-  return same.name;
+  // le site peut changer la casse ou les espaces d'un classeur : on compare comme des dossiers, puis, d'un
+  // syndic à l'autre, sans les accents. Une écriture identique l'emporte.
+  const types = rows<DocumentType>(SELECT);
+  const linked = (key: (s: string) => string): DocumentType | undefined =>
+    types.find((t) => t.syndicFolder !== null && key(t.syndicFolder) === key(folder));
+  const named = (key: (s: string) => string): DocumentType | undefined => types.find((t) => key(t.name) === key(name));
+  /** Le seul type qui convient sans les accents : entre plusieurs, aucun n'est choisi au hasard. */
+  const only = (): DocumentType | undefined => {
+    const close = types.filter((t) => looseKey(t.name) === looseKey(name)
+      || (t.syndicFolder !== null && looseKey(t.syndicFolder) === looseKey(folder)));
+    return close.length === 1 ? close[0] : undefined;
+  };
+  const exact = linked(folderKey);
+  if (exact) return exact.name;
+  const found = named(folderKey) ?? only();
+  if (!found) return addType(name, folder).name;
+  if (!found.syndicFolder) run("UPDATE document_types SET syndic_folder = ? WHERE id = ?", folder, found.id);
+  return found.name;
 }

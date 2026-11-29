@@ -51,6 +51,25 @@ export function parseAmount(text: string): number | null {
 
 export type Analysis = { label: string; cents: number };
 
+/** Un montant positif et rien d'autre : ni signe, ni texte d'une colonne voisine. */
+const AMOUNT_ALONE = /^\s*:?\s*(?:\d{1,3}(?:[ .]\d{3})+|\d+)[,.]\d{2}\s*(?:€|EUR)?\s*$/;
+
+/**
+ * Appel de fonds d'un site `orchestra` : le « Montant total de l'appel de fonds », et non le « Montant à payer »
+ * (solde restant dû). Toutes les lignes de ce libellé doivent donner le même montant : illisible plutôt que mal lu.
+ */
+export function analyzeOrchestraFundCall(lines: string[]): Analysis {
+  const found = new Set<number | null>();
+  for (const line of lines) {
+    const match = /MONTANT\s+TOTAL\s+DE\s+L.APPEL\s+DE\s+FONDS(.*)$/.exec(norm(line));
+    if (match) found.add(AMOUNT_ALONE.test(match[1]) ? parseAmount(match[1]) : null);
+  }
+  const [cents] = found;
+  if (found.size !== 1 || !cents)
+    throw new HttpError(422, "La ligne « Montant total de l'appel de fonds » est introuvable ou ambiguë dans ce PDF.");
+  return { label: "Appel de fonds", cents };
+}
+
 /** « Appel de fonds » : cherche « MONTANT A REGLER » et le montant associé, et le titre du document. */
 export function analyzeFundCall(lines: string[]): Analysis {
   let cents: number | null = null;

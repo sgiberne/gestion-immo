@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { pdfWithLines, taxNoticeLines } from "./fixtures/data";
-import { analyzeFundCall, extractPdfText, parseAmount } from "./pdfAnalysis";
+import { analyzeFundCall, analyzeOrchestraFundCall, extractPdfText, parseAmount } from "./pdfAnalysis";
 
 describe("parseAmount", () => {
   it("lit les formats français", () => {
@@ -24,6 +24,35 @@ describe("analyzeFundCall", () => {
   });
   it("refuse un document sans montant", () => {
     expect(() => analyzeFundCall(["rien ici"])).toThrow(/introuvables/);
+  });
+});
+
+describe("analyzeOrchestraFundCall", () => {
+  const line = "Montant total de l'appel de fonds : 1 123,45";
+
+  it("lit le montant total, pas le montant à payer, avec l'une ou l'autre apostrophe", () => {
+    expect(analyzeOrchestraFundCall([line, "Montant à payer: 99,00 €"]).cents).toBe(112345);
+    expect(analyzeOrchestraFundCall(["Montant total de l’appel de fonds : 678,90"]).cents).toBe(67890);
+  });
+
+  it("exige le montant juste après le libellé, et seul : ni avoir, ni montant d'une autre colonne", () => {
+    for (const rest of ["-45,00", "45,00-", "- 45,00", "Montant à payer: 99,00 €", "678,90 99,00", ""])
+      expect(() => analyzeOrchestraFundCall([`Montant total de l'appel de fonds : ${rest}`])).toThrow(/introuvable ou ambiguë/);
+    expect(analyzeOrchestraFundCall(["Montant total de l'appel de fonds : 678,90 €"]).cents).toBe(67890);
+  });
+
+  it("une ligne à 0,00 ou illisible sous le même libellé rend le montant ambigu", () => {
+    for (const other of ["Montant total de l'appel de fonds : 0,00", "Montant total de l'appel de fonds : voir détail"])
+      expect(() => analyzeOrchestraFundCall([line, other])).toThrow(/introuvable ou ambiguë/);
+  });
+
+  it("accepte la ligne répétée à l'identique", () => {
+    expect(analyzeOrchestraFundCall([line, line]).cents).toBe(112345);
+  });
+
+  it("refuse deux montants différents, ou aucun", () => {
+    for (const lines of [[line, "Montant total de l'appel de fonds : 2,00"], ["Montant à payer: 99,00 €"], []])
+      expect(() => analyzeOrchestraFundCall(lines)).toThrow(expect.objectContaining({ status: 422 }));
   });
 });
 

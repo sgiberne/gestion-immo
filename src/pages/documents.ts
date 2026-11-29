@@ -4,7 +4,7 @@ import { pickYear, yearsOf } from "../documentYears";
 import { operationLink } from "../hash";
 import { current, state } from "../state";
 import type { DocumentList, DocumentRow, SyncReport } from "../types";
-import { $, escapeHtml, fmt, frDate, handler, today } from "../util";
+import { $, docDateText, escapeHtml, fmt, frDate, handler, today } from "../util";
 import { renderAddForm, setTypeOptions } from "./documentAdd";
 import { loadUnovertaken, printedCell, storePrinted } from "./documentPrinted";
 import { typeCell } from "./documentTypeCell";
@@ -18,7 +18,6 @@ const STORAGE_WARNINGS: Record<DocumentList["secondStorage"], string> = {
 };
 
 const mark = (ok: boolean): string => (ok ? '<span class="recette">✓</span>' : '<span class="depense">✗</span>');
-const frOrDash = (iso: string): string => (iso ? frDate(iso) : "—");
 
 function expenseCell(expense: DocumentRow["expense"]): string {
   if (!expense) return "—";
@@ -34,7 +33,7 @@ function expenseCell(expense: DocumentRow["expense"]): string {
 
 function rowHtml(d: DocumentRow, { types, lockedTypes }: DocumentList, pending?: string, printing?: boolean): string {
   return `<tr>
-    <td>${frOrDash(d.docDate)}</td>
+    <td>${docDateText(d.docDate)}</td>
     <td>${typeCell(d, types, lockedTypes, pending)}</td>
     <td><a href="/api/documents/${encodeURIComponent(d.id)}/file" target="_blank" rel="noopener">${escapeHtml(d.name)}</a></td>
     <td>${d.source}</td>

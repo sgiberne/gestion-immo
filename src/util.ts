@@ -19,6 +19,8 @@ export const today = (): string => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 export const frDate = (iso: string): string => iso.split("-").reverse().join("/");
+/** Date d'un document : AAAA-MM-JJ, une année seule, ou "" sans date. */
+export const docDateText = (date: string): string => (date ? frDate(date) : "—");
 
 /** Adapte un gestionnaire d'événement asynchrone à addEventListener (qui attend une fonction synchrone).
  *  Le gestionnaire doit gérer lui-même ses erreurs : une promesse rejetée ne serait signalée nulle part. */

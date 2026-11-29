@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { escapeHtml, frDate, fmt, fmtSigned } from "./util";
+import { docDateText, escapeHtml, frDate, fmt, fmtSigned } from "./util";
 
 // Intl insère des espaces insécables : on les normalise pour comparer.
 const flat = (s: string) => s.replace(/[\s\u00a0\u202f]/g, " ");
@@ -24,6 +24,14 @@ describe("escapeHtml", () => {
   });
   it("laisse un texte simple inchangé", () => {
     expect(escapeHtml("Loyer été")).toBe("Loyer été");
+  });
+});
+
+describe("docDateText", () => {
+  it("affiche une date, une année seule ou l'absence de date", () => {
+    expect(docDateText("2026-03-07")).toBe("07/03/2026");
+    expect(docDateText("2026")).toBe("2026");
+    expect(docDateText("")).toBe("—");
   });
 });
 
