@@ -1,5 +1,7 @@
 // Types d'avis reconnus : un document de ce type, ajouté à la main, crée sa dépense. Leur type est verrouillé.
 import { folderKey } from "./documentPaths";
+import { analyzeHomeInsurance, analyzeTaxNotice } from "./noticeAnalysis";
+import type { PdfItem } from "./pdfAnalysis";
 
 export interface NoticeKind {
   /** Nom du type de document. */
@@ -10,6 +12,8 @@ export interface NoticeKind {
   reason: string;
   /** « avis de … », pour les messages. */
   asNotice: string;
+  /** Montant (centimes) et date d'échéance lus dans l'avis ; lève une HttpError s'ils sont introuvables. */
+  analyze(items: PdfItem[]): { cents: number; date: string };
 }
 
 const locked = (type: string, amountTerm: string): string =>
@@ -21,6 +25,7 @@ export const TAX_NOTICE: NoticeKind = {
   category: "Taxe foncière",
   reason: locked("Avis de taxes foncières", "de la « Somme à payer »"),
   asNotice: "avis de taxes foncières",
+  analyze: analyzeTaxNotice,
 };
 
 export const HOME_INSURANCE: NoticeKind = {
@@ -28,6 +33,7 @@ export const HOME_INSURANCE: NoticeKind = {
   category: "Assurance habitation",
   reason: locked("Assurance habitation", "du « Montant à payer »"),
   asNotice: "avis d'assurance habitation",
+  analyze: analyzeHomeInsurance,
 };
 
 export const NOTICE_KINDS: readonly NoticeKind[] = [TAX_NOTICE, HOME_INSURANCE];

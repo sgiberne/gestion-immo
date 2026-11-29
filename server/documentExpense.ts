@@ -1,4 +1,4 @@
-// Dépense tirée d'un document PDF : commun aux appels de fonds et aux avis de taxes foncières.
+// Dépense tirée d'un document PDF : commun aux appels de fonds et aux avis.
 import { row, tx } from "./db";
 import { getDocument, updateDocument, type StoredDocument } from "./documentRepository";
 import type { SyncReport } from "./documentSync";

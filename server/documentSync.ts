@@ -9,10 +9,10 @@ import { getState, listDocuments, type StoredDocument } from "./documentReposito
 import { backupDocument, keyState } from "./documentStore";
 import { userMessage } from "./errorMessage";
 import { createFundCallExpenses } from "./fundCallExpenses";
+import { createNoticeExpenses } from "./noticeExpenses";
 import { copyFileAtomic, isPresent, removeTemporaries } from "./storage";
 import { backupPath, localPath } from "./storagePaths";
 import { downloadFromSyndic } from "./syndicDownload";
-import { createTaxNoticeExpenses } from "./taxNoticeExpenses";
 
 export interface SyncReport { downloaded: number; restored: number; copied: number; expenses: number; errors: string[] }
 
@@ -77,7 +77,7 @@ async function execute(force: boolean): Promise<SyncReport> {
     await downloadFromSyndic(report, force, keyOk);
     restore(report, keyOk);
     await createFundCallExpenses(report);
-    await createTaxNoticeExpenses(report);
+    await createNoticeExpenses(report);
     copyToKey(report, keyOk);
     snapshotDatabase(secondStorageDir);
     const copyError = keyOk ? getState("last_db_copy_error") : undefined;

@@ -139,10 +139,12 @@ export function seedDocuments(documents: SeedDocument[], typeNames: string[] = [
 export const taxNoticeLines = (amount = "1 094,00 €", due = "15/10/2026"): string[] =>
   ["Somme à payer", "NIEVRE", "194", amount, "NEVERS", `Date limite de paiement : ${due}`];
 
-/** PDF minimal d'une page, une ligne de texte par élément (caractères latin-1 et « € »). */
-export function pdfWithLines(lines: string[]): Buffer {
+export interface PdfBlock { x: number; y: number; text: string }
+
+/** PDF minimal d'une page, un bloc de texte par élément, à sa position (caractères latin-1 et « € »). */
+export function pdfWithBlocks(blocks: PdfBlock[]): Buffer {
   const esc = (s: string) => s.replace(/[\\()]/g, "\\$&").replace(/€/g, "\x80"); // « € » en WinAnsi
-  const stream = `BT /F1 12 Tf 14 TL 50 750 Td ${lines.map((l) => `(${esc(l)}) Tj T*`).join(" ")} ET`;
+  const stream = `BT /F1 12 Tf ${blocks.map((b) => `1 0 0 1 ${b.x} ${b.y} Tm (${esc(b.text)}) Tj`).join(" ")} ET`;
   const objs = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
@@ -157,3 +159,14 @@ export function pdfWithLines(lines: string[]): Buffer {
   out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
   return Buffer.from(out, "latin1");
 }
+
+/** Même chose, une ligne sous l'autre. */
+export const pdfWithLines = (lines: string[]): Buffer =>
+  pdfWithBlocks(lines.map((text, i) => ({ x: 50, y: 750 - 14 * i, text })));
+
+/** Disposition d'un avis d'assurance habitation fictif : le montant est à droite du terme. */
+export const insuranceBlocks = (amount = "218,88 ¤", due = "06/07/2026"): PdfBlock[] => [
+  { x: 333, y: 567, text: "MONTANT À PAYER" },
+  { x: 341, y: 555, text: `avant le ${due}` },
+  { x: 503, y: 560, text: amount },
+];

@@ -14,8 +14,8 @@ import { requireProperty } from "../repository";
 import { isPresent } from "../storage";
 import { backupPath, localPath } from "../storagePaths";
 import { syndicPropertyId } from "../syndicDownload";
+import { createNoticeExpenses } from "../noticeExpenses";
 import { noticeKindOf } from "../noticeTypes";
-import { createTaxNoticeExpenses } from "../taxNoticeExpenses";
 import { cleanId, cleanName, HttpError, isDate } from "../validation";
 
 export const storedDocumentsRouter = Router();
@@ -63,7 +63,7 @@ const pdfBody = express.raw({ type: "application/pdf", limit: "30mb" });
 async function processNewDocument(id: string): Promise<void> {
   const report = { expenses: 0, errors: [] as string[] };
   try {
-    await createTaxNoticeExpenses(report, id);
+    await createNoticeExpenses(report, id);
   } catch (err) {
     report.errors.push(err instanceof Error ? err.message : String(err));
   }
