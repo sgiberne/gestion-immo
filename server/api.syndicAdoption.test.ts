@@ -210,6 +210,43 @@ describe("reprise du compte et des documents existants", () => {
     });
   });
 
+  it("sans document déjà reçu, rien ne permet de reconnaître le compte : aucun syndic n'est attribué", async () => {
+    await withSite(async (site) => {
+      const server = await start((dir) => {
+        oldInstall()(dir);
+        const db = new DatabaseSync(path.join(dir, "immo.db"));
+        db.exec("DELETE FROM documents");
+        db.close();
+      }, syndicEnv(1, { name: SYNDIC_A, url: site.url }));
+      try {
+        expect(await sync(server.api)).toMatchObject({ downloaded: 0, errors: [] });
+        expect(await syndicsByProperty(server.api)).toEqual([["a", null], ["b", null]]);
+        await assign(server.api, "b", SYNDIC_A);
+        expect(await sync(server.api)).toMatchObject({ downloaded: 3, errors: [] });
+      } finally {
+        await server.stop();
+      }
+    });
+  });
+
+  it("l'exception des documents restés ailleurs ne vaut que pour le logement du compte", async () => {
+    await withSite(async (site) => {
+      const server = await start(oldInstall("b"), {
+        ...syndicEnv(1, { name: SYNDIC_A, url: site.url }), ...syndicEnv(2, { name: SYNDIC_B, url: site.url }),
+      });
+      try {
+        await sync(server.api);
+        const third = await server.api.property("C");
+        await assign(server.api, third, SYNDIC_B);
+        expect(await sync(server.api)).toMatchObject({ downloaded: 3, errors: [] });
+        expect((await listFor(server.api, third)).documents).toHaveLength(3);
+        expect((await listFor(server.api, "a")).documents).toEqual([]);
+      } finally {
+        await server.stop();
+      }
+    });
+  });
+
   it("un second compte du même site reçoit ses documents, même communs avec ceux repris", async () => {
     await withSite(async (site) => {
       const server = await start(oldInstall(), {

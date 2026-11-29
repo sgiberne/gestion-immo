@@ -17,6 +17,9 @@ import { findSyndic, originOf, type Syndic } from "./syndics";
 /** Un logement et le site qu'on relève pour lui. */
 interface Target { propertyId: string; syndic: Syndic; origin: string }
 
+/** Logement du compte au moment de la reprise : lui seul tient pour reçus les documents repris restés ailleurs. */
+export const ADOPTED_ACCOUNT = "syndic_adopted_account";
+
 /** Petites valeurs d'état propres à un logement et à un site : relevé du jour, premier relevé, dernière erreur. */
 export const stateKey = (kind: "checked" | "listed" | "error", propertyId: string, origin: string): string =>
   `syndic_${kind}|${propertyId}|${origin}`;
@@ -105,8 +108,9 @@ async function downloadFor(report: SyncReport, target: Target, force: boolean, k
   setState(key("error"), null);
 
   const stored = listDocuments().filter((d) => d.externalId);
+  const wasAccount = getState(ADOPTED_ACCOUNT) === propertyId;
   const known = new Map(stored
-    .filter((d) => d.origin === origin && (d.propertyId === propertyId || d.adopted))
+    .filter((d) => d.origin === origin && (d.propertyId === propertyId || (wasAccount && d.adopted)))
     .map((d) => [d.externalId!, d]));
   // reprise en attente (voir syndicAdoption) : ces documents, déjà reçus d'un site `crypto`, ne sont pas retéléchargés
   const awaiting = new Set(syndic.type === "crypto"
