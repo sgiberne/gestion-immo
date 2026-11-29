@@ -2,7 +2,7 @@
 import { api } from "../api";
 import { renderNameManager, type Item } from "../nameManager";
 import type { DocumentType, Property, TypeShare } from "../types";
-import { shareCell, shareText } from "./documentTypeShare";
+import { acceptedShare, shareCell, shareSaved, shareText } from "./documentTypeShare";
 
 const count = (n: number): string => `${n} document${n > 1 ? "s" : ""}`;
 
@@ -35,10 +35,14 @@ export function renderTypes(box: HTMLElement, property: Property, afterChange: (
       cell: (id) => shareCell(id, shares.get(id)),
       save: async (id, share) => {
         await api(`${sharesUrl}/${encodeURIComponent(id)}`, "PUT", { share });
-        const saved = (await api<TypeShare[]>(sharesUrl)).find((s) => s.typeId === id)?.share ?? null;
+        // enregistrée : si sa relecture échoue, ce n'est pas une erreur à annoncer
+        const saved = await api<TypeShare[]>(sharesUrl)
+          .then((all) => all.find((s) => s.typeId === id)?.share ?? null)
+          .catch(() => acceptedShare(share));
         shares.set(id, saved);
         return shareText(saved);
       },
+      confirmation: (saved) => shareSaved(saved, property.name),
     },
     add: (name) => api("/api/document-types", "POST", { name }),
     rename: (id, name) => api(`/api/document-types/${encodeURIComponent(id)}`, "PUT", { name }),

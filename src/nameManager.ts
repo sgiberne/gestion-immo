@@ -16,14 +16,33 @@ export interface ManagerOptions {
   confirmDelete: string;
   footer?(): string; // texte sous le tableau, relu à chaque affichage
   /** Colonne supplémentaire saisissable (champs `input.share` portant `data-share` = id). */
-  /** `save` renvoie la valeur enregistrée, telle qu'à réafficher. */
-  column?: { title: string; cell(id: string): string; save(id: string, value: string): Promise<string> };
+  /** `save` renvoie la valeur enregistrée, telle qu'à réafficher ; `confirmation` est le message qui l'annonce. */
+  column?: {
+    title: string; cell(id: string): string; save(id: string, value: string): Promise<string>;
+    confirmation(saved: string): string;
+  };
   load(): Promise<Item[]>;
   add(name: string): Promise<void>;
   rename(id: string, name: string): Promise<void>;
   remove(id: string): Promise<void>;
   afterChange?(): Promise<void>;
 }
+
+/** Attend la fin d'un clic en cours : une alerte ouverte pendant que le bouton est enfoncé le ferait perdre. */
+const clickDone = (): Promise<void> =>
+  new Promise((resolve) => {
+    if (!document.querySelector(":active")) return resolve();
+    // un appui ne finit pas toujours par un relâchement : défilement tactile, glissement, menu contextuel…
+    // « change » : le menu natif d'une liste déroulante peut garder le relâchement pour lui
+    const ends = ["pointerup", "pointercancel", "keyup", "change", "dragend", "contextmenu", "blur"];
+    const done = (ev: Event): void => {
+      // en capture, « blur » arrive aussi pour chaque champ quitté : seul celui de la fenêtre compte
+      if (ev.type === "blur" && ev.target !== window) return;
+      for (const end of ends) window.removeEventListener(end, done, true);
+      setTimeout(resolve); // le « click » suit le relâchement
+    };
+    for (const end of ends) window.addEventListener(end, done, true);
+  });
 
 /** Page de gestion « liste de noms » : ajout, modification, suppression. */
 export async function renderNameManager(box: HTMLElement, o: ManagerOptions): Promise<void> {
@@ -91,17 +110,23 @@ export async function renderNameManager(box: HTMLElement, o: ManagerOptions): Pr
   const saveColumn = async (id: string, input: HTMLInputElement): Promise<void> => {
     const typed = input.value;
     let saved = input.defaultValue;
+    let message: string;
     try {
       saved = await o.column!.save(id, typed);
+      message = o.column!.confirmation(saved);
     } catch (err) {
-      alert((err as Error).message);
+      message = (err as Error).message;
     }
     // le tableau a pu être redessiné entre-temps ; une nouvelle frappe dans ce champ est laissée telle quelle
     const current = box.querySelector<HTMLInputElement>(`input.share[data-share="${CSS.escape(id)}"]`);
-    if (!current) return;
-    const untouched = current !== input || current.value === typed;
-    current.defaultValue = saved;
-    if (untouched) current.value = saved;
+    if (current) {
+      const untouched = current !== input || current.value === typed;
+      current.defaultValue = saved;
+      if (untouched) current.value = saved;
+    }
+    // après la mise à jour du champ : l'alerte bloque l'affichage
+    await clickDone();
+    alert(message);
   };
 
   box.addEventListener("change", (ev) => {
