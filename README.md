@@ -40,6 +40,18 @@ L'application est alors sur http://immo.local:3000 et démarre avec le Raspberry
 
 La même commande met à jour : elle déploie `origin/main` (pousser d'abord), construit la nouvelle version pendant que l'ancienne tourne, copie la base dans `data/backups-maj/` (10 conservées) puis bascule. Si la nouvelle version ne répond pas, la précédente est rétablie ; la base n'est pas restaurée automatiquement. Le service est un service systemd de votre utilisateur. Journaux, sur le Raspberry : `journalctl --user-unit gestion-immo -f` ; redémarrage : `systemctl --user restart gestion-immo`. Un `DATA_DIR` défini dans le `.env` du Raspberry doit être un chemin absolu.
 
+### Un nom par projet, sans port (facultatif)
+
+Pour accéder à http://immo.local au lieu de `http://machine.local:3000`, notamment quand le Raspberry héberge plusieurs projets : Caddy aiguille chaque nom vers son port, Avahi annonce les noms.
+
+```sh
+deploy/proxy/setup.sh utilisateur@machine.local
+```
+
+La liste est dans `deploy/proxy/projects.conf`, un projet par ligne (`nom port`) : la compléter puis relancer la commande. La commande **remplace la configuration de Caddy** du Raspberry (une copie de la précédente est gardée si elle différait). La liste vaut pour **tout le Raspberry** : un nom retiré de la liste n'est plus annoncé (sauf le nom de la machine, toujours annoncé). Les autres projets s'installent séparément, chacun sur un port différent.
+
+Si l'adresse IP du Raspberry change, le redémarrer ; mieux : réserver son adresse dans la box. Vérifier un alias : `systemctl status avahi-alias@<nom>` (le nom de la machine elle-même n'a pas ce service : Avahi l'annonce déjà).
+
 ### Reprendre les données du Mac (une seule fois)
 
 Arrêter d'abord l'application sur le Mac. **La base du Raspberry est remplacée.** Si le `.env` du Mac ou du Raspberry définit `DATA_DIR`, remplacer `data` (Mac) ou `gestion-immo/data` (Raspberry) par ce dossier. S'arrêter à la première erreur.

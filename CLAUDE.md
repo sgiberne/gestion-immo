@@ -7,7 +7,7 @@ Application personnelle de suivi du coût de logements (dépenses/rentrées, cat
 ## Commandes
 
 - `npm install` puis `npm start` : build Vite dans `dist/` puis serveur sur http://localhost:3000 (usage quotidien).
-- `npm run deploy` : installe ou met à jour l'application sur un Raspberry Pi par SSH (`deploy/deploy.sh` sur le Mac, `deploy/remote.sh` sur le Raspberry ; cible `DEPLOY_HOST` dans `.env`). Déploie `origin/main` ; service systemd utilisateur `gestion-immo`, une version par dossier dans `~/gestion-immo/releases/`, `data/` et `.env` partagés.
+- `npm run deploy` : installe ou met à jour l'application sur un Raspberry Pi par SSH (`deploy/deploy.sh` sur le Mac, `deploy/remote.sh` sur le Raspberry ; cible `DEPLOY_HOST` dans `.env`). Déploie `origin/main` ; service systemd utilisateur `gestion-immo`, une version par dossier dans `~/gestion-immo/releases/`, `data/` et `.env` partagés. `deploy/proxy/setup.sh` (facultatif, à part) installe Caddy et des alias Avahi (`immo.local`) d'après `deploy/proxy/projects.conf`.
 - `npm run dev` : serveur (`tsx watch`, port 3000) + Vite (port 5173, proxy `/api` → 3000), rechargement auto.
 - `npm test` (Vitest, `vitest run`) : tous les tests ; `npm run test:watch` en continu. Un seul fichier : `npx vitest run server/recurrence.test.ts` ; un seul test : `npx vitest run -t "début de nom du test"`.
 - `npm run lint` (ESLint 10, `eslint.config.js`) ; `npm run lint:fix` corrige ce qui est automatique. Il faut garder `npm run lint`, `npx tsc` et `npm test` verts.
