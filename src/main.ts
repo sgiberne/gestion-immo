@@ -1,4 +1,5 @@
 import { api } from "./api";
+import { dbStatusText, type DbBackupStatus } from "./dbStatus";
 import { loadProperties, setCurrent, state } from "./state";
 import { renderCategories, renderDocuments, renderHome, renderOperations, renderProperties, renderRecurrences } from "./pages";
 import { $, escapeHtml } from "./util";
@@ -13,26 +14,34 @@ function renderMenu(): void {
   select.value = state.currentId;
 }
 
-/** Pastille du menu Documents : nombre de documents du syndic pas encore vus (rien si 0). */
-let badgeSeq = 0;
-async function refreshDocsBadge(): Promise<void> {
+/**
+ * Pastille du menu Documents (documents du syndic pas encore vus, rien si 0) et pied de page (sauvegarde de
+ * la base sur la clé).
+ */
+let statusSeq = 0;
+async function refreshDocsStatus(): Promise<void> {
   const badge = $(document, "#docs-badge");
-  const mine = ++badgeSeq;
+  const footer = $(document, "#db-status");
+  const mine = ++statusSeq;
   try {
-    const { newCount } = await api<{ newCount: number }>("/api/documents/status");
-    if (mine !== badgeSeq) return; // une réponse plus récente est déjà arrivée
+    const { newCount, database } = await api<{ newCount: number; database: DbBackupStatus }>("/api/documents/status");
+    if (mine !== statusSeq) return; // une réponse plus récente est déjà arrivée
     badge.textContent = String(newCount);
     badge.hidden = newCount === 0;
     badge.title = `${newCount} nouveau(x) document(s)`;
+    footer.textContent = dbStatusText(database);
+    footer.className = database.ok ? "ok" : "alert";
+    footer.hidden = false;
   } catch {
-    if (mine !== badgeSeq) return;
-    badge.hidden = true; // la pastille est facultative : une erreur ne doit rien bloquer
+    if (mine !== statusSeq) return;
+    badge.hidden = true; // facultatifs : une erreur ne doit rien bloquer
+    footer.hidden = true;
   }
 }
 // Pas à chaque navigation : au chargement, quand la page Documents change l'état, et au retour sur l'onglet.
-window.addEventListener("documents-changed", () => void refreshDocsBadge());
+window.addEventListener("documents-changed", () => void refreshDocsStatus());
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) void refreshDocsBadge();
+  if (!document.hidden) void refreshDocsStatus();
 });
 
 const routes: Record<string, (box: HTMLElement) => Promise<void>> = {
@@ -70,7 +79,7 @@ window.addEventListener("hashchange", () => void route());
 loadProperties()
   .then(() => {
     renderMenu();
-    void refreshDocsBadge();
+    void refreshDocsStatus();
     return route();
   })
   .catch((err: Error) => {
