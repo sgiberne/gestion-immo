@@ -12,15 +12,30 @@ dt.strong { color: var(--ink); }
 .legend-item { display: inline-flex; align-items: center; gap: 6px; font-size: .9rem; }
 .legend-item strong { font-variant-numeric: tabular-nums; }
 .swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
-.chart svg { width: 100%; height: auto; display: block; }
-.chart .grid { stroke: var(--line); stroke-width: 1; }
-.chart .tick { fill: var(--muted); font-size: 11px; }
-.chart .hit { fill: transparent; }
-.chart .col:hover .bar { filter: brightness(.88); }
+/* Histogramme mensuel : graduations à gauche, douze colonnes */
+.plot { display: flex; gap: 8px; margin-top: 12px; font-size: 11px; color: var(--muted); }
+.axis { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; height: 220px; flex: none; white-space: nowrap; }
+.axis span { line-height: 0; } /* chaque montant est centré sur son trait */
+.cols { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.col { display: flex; flex-direction: column; min-width: 0; cursor: pointer; }
+.bars { display: flex; align-items: flex-end; justify-content: center; gap: 2px; height: 220px;
+  background: repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px 55px); border-bottom: 1px solid var(--line); box-sizing: border-box; padding: 0 14%; }
+/* barres et quadrillage sont des fonds : sans cela, rien ne s'imprime */
+.bars, .bar, .swatch, .yearly-bar { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.bars i { flex: 1; max-width: 24px; }
+.bar { border-radius: 4px 4px 0 0; }
+.col:hover .bar { filter: brightness(.88); }
+.month { padding-top: 6px; text-align: center; white-space: nowrap; }
+.month-initial { display: none; }
+@media (max-width: 599px) {
+  .month-long { display: none; }
+  .month-initial { display: inline; }
+}
 .chart details { margin-top: 8px; font-size: .85rem; }
 .chart summary { cursor: pointer; color: var(--muted); }
 @media (max-width: 999px) { .chart summary { line-height: 44px; } }
 .tooltip { position: absolute; pointer-events: none; background: #111827; color: #fff; padding: 6px 10px; border-radius: 6px; font-size: .8rem; white-space: nowrap; z-index: 10; }
+@media (max-width: 599px) { .tooltip { white-space: normal; width: max-content; max-width: min(220px, 100%); box-sizing: border-box; } }
 
 /* Évolution par année */
 #yearly-category { max-width: 100%; min-width: 0; }

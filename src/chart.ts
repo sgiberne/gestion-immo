@@ -17,44 +17,29 @@ export interface Series {
   colorVar: string; // ex. "--expense"
 }
 
-/** Histogramme mensuel groupé (une barre par série et par mois), avec infobulle et tableau de données. */
+/** Histogramme mensuel groupé (une barre par série et par mois), avec infobulle et tableau de données.
+ *  En HTML : le texte garde sa taille quand le graphique rétrécit. */
 export function groupedBarChart(title: string, year: string, series: Series[]): string {
-  const W = 900, H = 300;
-  const m = { l: 66, r: 8, t: 12, b: 28 };
-  const iw = W - m.l - m.r;
-  const ih = H - m.t - m.b;
-  const band = iw / 12;
-  const gap = 2; // espace entre deux barres voisines
-  const bw = Math.min(24, (band * 0.7 - gap * (series.length - 1)) / series.length);
-  const groupW = bw * series.length + gap * (series.length - 1);
-  const base = m.t + ih;
-
   const maxEuros = Math.max(...series.flatMap((s) => s.values)) / 100;
   const step = niceStep((maxEuros || 1) / 4);
   const top = step * 4;
-  const y = (cents: number) => base - (cents / 100 / top) * ih;
+  const height = (cents: number): number => Math.round((cents / 100 / top) * 10000) / 100;
 
-  let svg = "";
-  for (let i = 0; i <= 4; i++) {
-    const gy = y(i * step * 100);
-    svg += `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${gy}" y2="${gy}"/>`;
-    svg += `<text class="tick" x="${m.l - 8}" y="${gy + 4}" text-anchor="end">${euros.format(i * step)} €</text>`;
-  }
-  for (let i = 0; i < 12; i++) {
-    const x0 = m.l + i * band + (band - groupW) / 2;
-    const tip = [`${LONG[i]} ${year}`, ...series.map((s) => `${s.name} : ${fmt(s.values[i])}`)].join(" · ");
-    svg += `<g class="col">`;
-    series.forEach((s, k) => {
-      const v = s.values[i];
-      if (v <= 0) return;
-      const x = x0 + k * (bw + gap);
-      const h = base - y(v);
-      const r = Math.min(4, h, bw / 2);
-      svg += `<path class="bar" style="fill:var(${s.colorVar})" d="M${x},${base} V${base - h + r} Q${x},${base - h} ${x + r},${base - h} H${x + bw - r} Q${x + bw},${base - h} ${x + bw},${base - h + r} V${base} Z"/>`;
-    });
-    svg += `<rect class="hit" x="${m.l + i * band}" y="${m.t}" width="${band}" height="${ih}" data-tip="${escapeHtml(tip)}"/></g>`;
-    svg += `<text class="tick" x="${m.l + i * band + band / 2}" y="${H - 8}" text-anchor="middle">${SHORT[i]}</text>`;
-  }
+  const axis = [4, 3, 2, 1, 0].map((i) => `<span>${euros.format(i * step)} €</span>`).join("");
+  const columns = LONG.map((long, i) => {
+    const tip = [`${long} ${year}`, ...series.map((s) => `${s.name} : ${fmt(s.values[i])}`)].join(" · ");
+    const bars = series
+      .map((s) => (s.values[i] > 0 ? `<i class="bar" style="height:${height(s.values[i])}%;background:var(${s.colorVar})"></i>` : "<i></i>"))
+      .join("");
+    return `<div class="col" data-tip="${escapeHtml(tip)}">
+        <div class="bars">${bars}</div>
+        <span class="month"><span class="month-long">${SHORT[i]}</span><span class="month-initial">${long[0].toUpperCase()}</span></span>
+      </div>`;
+  }).join("");
+  const plot = `<div class="plot" role="img" aria-label="${escapeHtml(title)} ${year} : ${series.map((s) => s.name).join(" et ")} par mois">
+      <div class="axis">${axis}</div>
+      <div class="cols">${columns}</div>
+    </div>`;
 
   const sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
   const legend = series
@@ -68,7 +53,7 @@ export function groupedBarChart(title: string, year: string, series: Series[]): 
   return `
     <div class="chart">
       <div class="head"><h2>${escapeHtml(title)} ${year}</h2><div class="legend">${legend}</div></div>
-      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(title)} ${year} : ${series.map((s) => s.name).join(" et ")} par mois">${svg}</svg>
+      ${plot}
       <details><summary>Voir le tableau</summary><table>${table}</table></details>
     </div>`;
 }
@@ -130,20 +115,27 @@ export function pieChart(title: string, year: string, slices: Slice[], emptyText
     </div>`;
 }
 
-/** Infobulle au survol des barres (éléments portant data-tip). */
+/** Abscisse de l'infobulle : à droite du pointeur, ramenée dans le cadre. */
+export const tooltipLeft = (x: number, tipWidth: number, containerWidth: number): number =>
+  Math.max(0, Math.min(x + 12, containerWidth - tipWidth));
+
+/** Infobulle au survol, ou au toucher, des éléments portant data-tip. */
 export function attachTooltip(container: HTMLElement): void {
   const tip = document.createElement("div");
   tip.className = "tooltip";
   tip.hidden = true;
   container.append(tip);
-  container.addEventListener("mousemove", (ev) => {
-    const el = (ev.target as Element).closest<SVGElement>("[data-tip]");
+  const show = (ev: MouseEvent): void => {
+    const el = (ev.target as Element).closest<HTMLElement | SVGElement>("[data-tip]");
     if (!el) { tip.hidden = true; return; }
     const box = container.getBoundingClientRect();
     tip.textContent = el.dataset.tip ?? "";
     tip.hidden = false;
-    tip.style.left = `${ev.clientX - box.left + 12}px`;
+    tip.style.left = "0px"; // mesurée sans être comprimée par le bord droit
+    tip.style.left = `${tooltipLeft(ev.clientX - box.left, tip.offsetWidth, box.width)}px`;
     tip.style.top = `${ev.clientY - box.top + 12}px`;
-  });
+  };
+  container.addEventListener("mousemove", show);
+  container.addEventListener("click", show);
   container.addEventListener("mouseleave", () => { tip.hidden = true; });
 }
