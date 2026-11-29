@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
-import { addManual, filesIn, firstProperty, listFor, sync, withSite, withStorages } from "./fixtures/documents";
+import { addManual, filesIn, firstProperty, listFor, sync, twoProperties, withSite, withStorages } from "./fixtures/documents";
 
 const marker = (keyDir: string): string => path.join(keyDir, ".gestion-immo-cle");
 const R101 = "Mon logement/2026/Appels/APPELS DE FONDS 4EME TRIMESTRE.pdf";
@@ -12,12 +12,6 @@ const ALL = [
   R101,
 ];
 const titles = (list: any): string[] => list.documents.map((d: any) => d.name);
-/** Base à deux logements : aucun compte du syndic n'est pris d'office, rien n'est téléchargé au démarrage. */
-const twoProperties = (dir: string): void => {
-  const db = new DatabaseSync(path.join(dir, "immo.db"));
-  db.exec("CREATE TABLE properties (id TEXT PRIMARY KEY, name TEXT NOT NULL); INSERT INTO properties VALUES ('a', 'A'), ('b', 'B')");
-  db.close();
-};
 const newCount = async (api: { get(url: string): Promise<{ body: any }> }): Promise<number> =>
   (await api.get("/api/documents/status")).body.newCount;
 

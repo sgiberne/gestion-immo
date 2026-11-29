@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { expect } from "vitest";
 import { withTestServer, type Api, type Res } from "./api";
 import { pdfWithLines } from "./data";
@@ -71,4 +72,11 @@ export async function sync(api: Api): Promise<any> {
   const r = await api.post("/api/documents/sync");
   expect(r.status).toBe(200);
   return r.body;
+}
+
+/** Base à deux logements « a » et « b » : aucun compte du syndic n'est pris d'office, rien n'est téléchargé au démarrage. */
+export function twoProperties(dir: string): void {
+  const db = new DatabaseSync(path.join(dir, "immo.db"));
+  db.exec("CREATE TABLE properties (id TEXT PRIMARY KEY, name TEXT NOT NULL); INSERT INTO properties VALUES ('a', 'A'), ('b', 'B')");
+  db.close();
 }

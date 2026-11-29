@@ -1,4 +1,4 @@
-// Synchronisation des documents : télécharger, restaurer, copier sur la clé, copier la base.
+// Synchronisation des documents : télécharger, restaurer, créer les dépenses, copier sur la clé et la base.
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -8,6 +8,7 @@ import { asideName } from "./documentPaths";
 import { getState, listDocuments, type StoredDocument } from "./documentRepository";
 import { backupDocument, keyState } from "./documentStore";
 import { userMessage } from "./errorMessage";
+import { createFundCallExpenses } from "./fundCallExpenses";
 import { copyFileAtomic, isPresent, removeTemporaries } from "./storage";
 import { backupPath, localPath } from "./storagePaths";
 import { downloadFromSyndic } from "./syndicDownload";
@@ -72,6 +73,7 @@ async function execute(force: boolean): Promise<SyncReport> {
     cleanTemporaries(report);
     await downloadFromSyndic(report, force);
     restore(report);
+    await createFundCallExpenses(report);
     copyToKey(report);
     snapshotDatabase(secondStorageDir);
     const copyError = keyState() === "ok" ? getState("last_db_copy_error") : undefined;
