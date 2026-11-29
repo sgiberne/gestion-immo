@@ -11,6 +11,9 @@ Application personnelle de suivi du coût de logements : dépenses et rentrées,
 - Graphiques (histogramme et camemberts) sur la page d'accueil.
 - Export et import JSON (import en fusion, sans suppression).
 - Sauvegarde quotidienne automatique de la base (au démarrage et tant que le serveur tourne).
+- Documents de chaque logement (PDF) : liste par année, ajout manuel, téléchargement quotidien depuis le site du syndic.
+- Double sauvegarde : documents et base sont copiés sur un second stockage (clé USB), avec alerte s'il manque.
+- Les appels de fonds du syndic créent automatiquement leur dépense.
 
 ## Prérequis
 
@@ -25,7 +28,7 @@ npm start
 
 L'application est alors disponible sur http://localhost:3000.
 
-Les données sont stockées dans un seul fichier, `data/immo.db`, qui n'est pas versionné. Une copie quotidienne est faite dans `data/backups/` (30 conservées). Variables d'environnement : `PORT` (défaut 3000) et `DATA_DIR` (défaut `./data`).
+Les données sont stockées dans un seul fichier, `data/immo.db`, qui n'est pas versionné. Une copie quotidienne est faite dans `data/backups/` (30 conservées). Les documents sont dans `data/documents/`. Variables d'environnement : `PORT` (défaut 3000), `DATA_DIR` (défaut `./data`), `DOCUMENTS_DIR` (défaut `<DATA_DIR>/documents`) et `SECOND_STORAGE_DIR` (second stockage, vide par défaut) ; modèle : `.env.example`.
 
 ## Installation sur un Raspberry Pi
 
@@ -39,6 +42,35 @@ L'application n'a pas d'authentification : réservez-la au réseau local, sans r
 L'application est alors sur http://immo.local:3000 et démarre avec le Raspberry.
 
 La même commande met à jour : elle déploie `origin/main` (pousser d'abord), construit la nouvelle version pendant que l'ancienne tourne, copie la base dans `data/backups-maj/` (10 conservées) puis bascule. Si la nouvelle version ne répond pas, la précédente est rétablie ; la base n'est pas restaurée automatiquement. Le service est un service systemd de votre utilisateur. Journaux, sur le Raspberry : `journalctl --user-unit gestion-immo -f` ; redémarrage : `systemctl --user restart gestion-immo`. Un `DATA_DIR` défini dans le `.env` du Raspberry doit être un chemin absolu.
+
+### Clé USB de sauvegarde
+
+À faire **après** la reprise des données du Mac (plus bas), si vous la faites. Sur le Raspberry, clé formatée en exFAT :
+
+1. Brancher la clé et relever son identifiant : `lsblk -f` (colonne UUID).
+2. `sudo mkdir -p /media/cle`, puis ajouter à `/etc/fstab` (une seule ligne ; `uid`/`gid` donnés par `id -u` et `id -g`) :
+   ```
+   UUID=XXXX-XXXX /media/cle exfat nofail,x-systemd.automount,x-systemd.device-timeout=2,uid=1000,gid=1000,umask=022 0 0
+   ```
+   `nofail` : le Raspberry démarre sans la clé. `x-systemd.automount` : elle est remontée après un rebranchement.
+3. `sudo systemctl daemon-reload && sudo systemctl restart local-fs.target remote-fs.target`
+4. Créer le dossier et son témoin : `mkdir -p /media/cle/gestion-immo && touch /media/cle/gestion-immo/.gestion-immo-cle`
+5. Dans `~/gestion-immo/.env` : `SECOND_STORAGE_DIR=/media/cle/gestion-immo`, puis `systemctl --user restart gestion-immo`.
+
+Sans le témoin, l'application n'écrit rien : une clé débranchée n'est jamais remplacée par un dossier de la carte SD. Le témoin retient l'identifiant de la base ; une autre base ne peut ni lire ni écraser la sauvegarde. Pour donner volontairement la clé à la base actuelle : `: > /media/cle/gestion-immo/.gestion-immo-cle`. Ses copies de base du même jour seront alors remplacées ; un document de même chemin mais de taille différente est mis de côté (« (ancien …) ») ; à taille égale, le fichier de la clé est gardé et tenu pour la copie. Mieux vaut donc vider le dossier de la clé s'il vient d'une autre installation dont vous n'avez plus besoin.
+
+La clé contient `documents/{logement}/{année}/{type}/{nom}.pdf` et `base/immo-AAAA-MM-JJ.db` (30 conservées).
+
+### Restaurer après une panne de la carte SD
+
+Les chemins ci-dessous sont ceux par défaut : avec un `DATA_DIR` personnalisé, y copier la base à la place de `~/gestion-immo/data`.
+
+1. Préparer une nouvelle carte et réinstaller (section « Installation sur un Raspberry Pi »). Le Raspberry réinstallé a une nouvelle clé SSH : sur le Mac, lancer d'abord `ssh-keygen -R immo.local` (avec votre nom d'hôte).
+2. Monter la clé (étapes 1 à 3 de « Clé USB de sauvegarde » ; **ne pas recréer le témoin**).
+3. `systemctl --user stop gestion-immo && rm -f ~/gestion-immo/data/immo.db-journal`
+4. Recréer `~/gestion-immo/.env` : il n'est **pas** sauvegardé (identifiants du syndic à ressaisir, `SECOND_STORAGE_DIR`, et `DATA_DIR`/`DOCUMENTS_DIR` si vous les utilisiez).
+5. `ls /media/cle/gestion-immo/base/` puis copier la plus récente : `cp /media/cle/gestion-immo/base/immo-AAAA-MM-JJ.db ~/gestion-immo/data/immo.db`
+6. `systemctl --user start gestion-immo` : les documents reviennent de la clé à la première synchronisation.
 
 ### Un nom par projet, sans port (facultatif)
 
@@ -61,6 +93,8 @@ test -f data/immo.db && sqlite3 data/immo.db '.backup data/immo-copie.db'   # co
 ssh utilisateur@immo.local 'systemctl --user stop gestion-immo && rm -f gestion-immo/data/immo.db-journal'
 scp data/immo-copie.db utilisateur@immo.local:gestion-immo/data/immo.db
 rm data/immo-copie.db
+# Les documents (avec un DOCUMENTS_DIR, adapter les deux chemins) :
+test -d data/documents && ssh utilisateur@immo.local 'mkdir -p gestion-immo/data/documents' && scp -r data/documents/. utilisateur@immo.local:gestion-immo/data/documents/
 # Seulement pour le site du syndic (ne pas copier tout le .env du Mac) :
 grep '^SYNDIC_SITE_' .env | ssh utilisateur@immo.local 'umask 077; { echo; cat; } >> gestion-immo/.env'
 ssh utilisateur@immo.local 'systemctl --user start gestion-immo'

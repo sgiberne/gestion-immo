@@ -107,6 +107,13 @@ case $DATA_DIR in
   /*) ;;
   *) fail "dans le .env du Raspberry, DATA_DIR doit être un chemin absolu." ;;
 esac
+# Vides = valeurs par défaut. Relatifs, ils désigneraient un dossier de la version en cours, supprimé plus tard.
+for name in DOCUMENTS_DIR SECOND_STORAGE_DIR; do
+  case $(env_value "$name" "") in
+    "" | /*) ;;
+    *) fail "dans le .env du Raspberry, $name doit être un chemin absolu." ;;
+  esac
+done
 
 # Bascule atomique : « current » pointe toujours vers une version entière.
 point_to() {
