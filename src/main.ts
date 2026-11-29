@@ -1,6 +1,7 @@
 import { api } from "./api";
 import { dbStatusText, type DbBackupStatus } from "./dbStatus";
 import { parseHash } from "./hash";
+import { isActive } from "./menu";
 import { loadProperties, setCurrent, state } from "./state";
 import { renderCategories, renderDocuments, renderHome, renderOperations, renderProperties, renderRecurrences } from "./pages";
 import { $, escapeHtml } from "./util";
@@ -54,14 +55,48 @@ const routes: Record<string, (box: HTMLElement) => Promise<void>> = {
   logements: (box) => renderProperties(box, renderMenu),
 };
 
+/** Menu « Plus » du téléphone. */
+const more = $<HTMLElement>(document, "#more-menu");
+const moreButton = $<HTMLButtonElement>(document, '#nav [data-route="plus"]');
+function setMoreMenu(open: boolean): void {
+  // le lien qui a le focus va disparaître : le clavier garde sa place
+  if (!open && more.contains(document.activeElement)) moreButton.focus({ preventScroll: true });
+  more.hidden = !open;
+  moreButton.setAttribute("aria-expanded", String(open));
+}
+moreButton.addEventListener("click", () => setMoreMenu(more.hidden));
+more.addEventListener("click", (ev) => {
+  if ((ev.target as Element).closest("a")) setMoreMenu(false);
+});
+// Toucher ou tabulation hors du menu. « pointerdown » : sur iPhone, un toucher sur le fond de page ne produit
+// pas toujours de « click ».
+const closeOutside = (ev: Event): void => {
+  const target = ev.target as Node;
+  if (!more.contains(target) && !moreButton.contains(target)) setMoreMenu(false);
+};
+document.addEventListener("pointerdown", closeOutside);
+document.addEventListener("focusin", closeOutside);
+// au-delà du téléphone le menu n'existe plus : il ne doit pas réapparaître au retour (rotation)
+window.matchMedia("(max-width: 599px)").addEventListener("change", () => setMoreMenu(false));
+document.addEventListener("keydown", (ev) => {
+  if (ev.key !== "Escape" || more.hidden) return;
+  setMoreMenu(false);
+  moreButton.focus();
+});
+
 let seq = 0;
 async function route(): Promise<void> {
   const mine = ++seq;
   const { page: hash } = parseHash(location.hash);
   const page = hash in routes ? hash : "";
-  document.querySelectorAll<HTMLAnchorElement>("#nav a").forEach((a) => {
-    a.classList.toggle("active", a.dataset.route === page);
+  document.querySelectorAll<HTMLElement>("[data-route]").forEach((item) => {
+    const active = isActive(item.dataset.route ?? "", page);
+    item.classList.toggle("active", active);
+    // « Plus » est un bouton : il n'est pas lui-même la page
+    if (active && item instanceof HTMLAnchorElement) item.setAttribute("aria-current", "page");
+    else item.removeAttribute("aria-current");
   });
+  setMoreMenu(false);
   const box = document.createElement("div");
   view.replaceChildren(box);
   try {

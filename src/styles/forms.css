@@ -1,0 +1,33 @@
+/* Champs et boutons. */
+form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); gap: 12px; align-items: end; }
+form.add-form { grid-template-columns: minmax(200px, 400px) auto; justify-content: start; }
+label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; font-weight: 600; min-width: 0; }
+label.inline { flex-direction: row; align-items: center; gap: 8px; }
+input, select, button { font: inherit; padding: 8px; border: 1px solid #d1d5db; border-radius: 8px; }
+input, select { box-sizing: border-box; min-width: 0; max-width: 100%; background: #fff; color: var(--ink); }
+input:disabled, select:disabled { opacity: .5; cursor: not-allowed; }
+button { background: var(--acc); color: #fff; border: 0; cursor: pointer; font-weight: 600; }
+button:hover { background: #1e40af; }
+button:disabled { opacity: .4; cursor: not-allowed; }
+button.ghost { background: transparent; color: var(--acc); padding: 4px 10px; }
+button.ghost:hover { background: var(--acc-soft); }
+button.danger { color: #b91c1c; }
+button.danger:hover { background: #fef2f2; }
+.btn { display: inline-flex; align-items: center; justify-content: center; padding: 6px 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: .85rem; font-weight: 600; color: var(--ink); text-decoration: none; cursor: pointer; background: #fff; flex-direction: row; }
+.btn:hover { background: var(--bg); }
+.inline-fields { display: flex; gap: 6px; }
+.inline-fields input { width: 5rem; }
+.inline-fields select { flex: 1; min-width: 0; }
+/* Part d'un type d'avis */
+input.share { width: 5rem; min-width: 5rem; } /* le tableau ne doit pas l'écraser */
+
+@media (max-width: 999px) {
+  input:not([type="checkbox"]), select, button, .btn { min-height: 44px; }
+  button { min-width: 44px; }
+  input, select { font-size: 1rem; } /* en dessous de 16 px, iPhone zoome sur le champ, paysage compris */
+}
+
+@media (max-width: 599px) {
+  form.add-form { grid-template-columns: minmax(0, 1fr); justify-content: stretch; }
+  label:has(.inline-fields) { grid-column: 1 / -1; } /* jour et mois : le nom du mois reste lisible */
+}

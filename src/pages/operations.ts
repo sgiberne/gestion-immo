@@ -49,10 +49,10 @@ export async function renderOperations(box: HTMLElement): Promise<void> {
       <h2>Historique</h2>
       ${focusId && !focused ? `<p class="error">Opération introuvable dans ce logement (autre logement sélectionné, ou opération supprimée).</p>` : ""}
       <div class="pager" id="pager"></div>
-      <table>
+      <div class="table-scroll"><table>
         <thead><tr><th>Date</th><th>Catégorie</th><th>Libellé</th><th class="num">Montant</th><th></th></tr></thead>
         <tbody id="rows"></tbody>
-      </table>
+      </table></div>
     </section>`;
 
   // Pagination par année : on affiche une année à la fois (par défaut l'année en cours, sinon la plus récente).

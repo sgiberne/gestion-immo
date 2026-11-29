@@ -18,7 +18,7 @@ const STORAGE_WARNINGS: Record<DocumentList["secondStorage"], string> = {
   "autre-base": "Cette clé contient la sauvegarde d'une autre base : rien n'y est lu ni écrit.",
 };
 
-const mark = (ok: boolean): string => (ok ? '<span class="recette">✓</span>' : '<span class="depense">✗</span>');
+const mark = (ok: boolean): string => (ok ? '<span class="yes">✓</span>' : '<span class="no">✗</span>');
 
 function expenseCell(expense: DocumentRow["expense"]): string {
   if (!expense) return "—";

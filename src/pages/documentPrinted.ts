@@ -4,8 +4,8 @@ import { escapeHtml } from "../util";
 /** `pending` : coche en cours d'enregistrement, la case reste grisée sur ce choix. */
 export function printedCell(d: { id: string; name: string; printed: boolean }, pending?: boolean): string {
   const checked = pending ?? d.printed;
-  return `<input type="checkbox" data-printed="${escapeHtml(d.id)}" aria-label="Imprimé : ${escapeHtml(d.name)}"` +
-    `${checked ? " checked" : ""}${pending === undefined ? "" : " disabled"}>`;
+  return `<label class="check"><input type="checkbox" data-printed="${escapeHtml(d.id)}" aria-label="Imprimé : ${escapeHtml(d.name)}"` +
+    `${checked ? " checked" : ""}${pending === undefined ? "" : " disabled"}></label>`;
 }
 
 /**

@@ -1,0 +1,24 @@
+/* Tableaux et pagination. */
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); }
+th { font-size: .8rem; color: var(--muted); }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.table-scroll { overflow-x: auto; }
+td input.edit { width: 100%; box-sizing: border-box; }
+td select { padding: 4px 6px; font-size: .85rem; max-width: 240px; }
+tr.focus td { background: #fef3c7; }
+#types h1 { font-size: 1.1rem; }
+
+/* Pagination par année (historique des opérations, documents) */
+.pager { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.pager .muted { margin: 0 0 0 auto; }
+
+/* Case à cocher dans une zone tactile */
+.check { display: inline-flex; flex-direction: row; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; cursor: pointer; }
+.check:has(input:disabled) { cursor: not-allowed; }
+.check input { width: 20px; height: 20px; margin: 0; accent-color: var(--acc); }
+
+@media (max-width: 999px) {
+  td a { display: inline-flex; align-items: center; min-height: 44px; }
+  td select { font-size: 1rem; } /* comme les autres champs : pas de zoom sur iPhone */
+}

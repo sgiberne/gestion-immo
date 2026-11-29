@@ -10,6 +10,10 @@ describe("printedCell", () => {
     expect(printedCell({ ...d, printed: true })).toContain("checked");
   });
 
+  it("entoure la case d'une zone tactile", () => {
+    expect(printedCell(d)).toMatch(/^<label class="check"><input type="checkbox"[^>]*><\/label>$/);
+  });
+
   it("nomme la case, texte échappé", () => {
     expect(printedCell(d)).toContain("Imprimé : Avis &quot;2026&quot;");
   });

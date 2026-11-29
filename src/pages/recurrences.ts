@@ -57,10 +57,10 @@ export async function renderRecurrences(box: HTMLElement): Promise<void> {
     </section>
     <section class="card">
       <h2>Règles</h2>
-      <table>
+      <div class="table-scroll"><table>
         <thead><tr><th>Libellé</th><th>Catégorie</th><th class="num">Montant</th><th>Rythme</th><th>Période</th><th></th></tr></thead>
         <tbody id="rows"></tbody>
-      </table>
+      </table></div>
     </section>`;
 
   const drawRows = (): void => {

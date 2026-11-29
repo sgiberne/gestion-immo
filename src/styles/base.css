@@ -1,0 +1,43 @@
+/* Variables, typographie, cartes et utilitaires. Thème clair uniquement. */
+:root {
+  font-family: system-ui, sans-serif; color-scheme: light;
+  --bg: #f4f5f7;
+  --card: #fff;
+  --ink: #18202e;
+  --muted: #586173;
+  --line: #e3e6eb;
+  --acc: #1d4ed8;
+  --acc-soft: #e8eefc;
+  --radius: 12px;
+  --income: #2a78d6;   /* série 1 */
+  --expense: #eb6834;  /* série 2 */
+  color: var(--ink); background: var(--bg);
+}
+body { margin: 0; }
+main { max-width: 1100px; margin: 0 auto; padding: 24px 16px; overflow-wrap: break-word; }
+h1 { margin-top: 0; font-size: 1.5rem; }
+/* un nom très long sans espace ne doit pas élargir la page (éléments flex et grille compris) */
+h1, h2 { min-width: 0; overflow-wrap: anywhere; }
+h2 { margin: 0 0 12px; font-size: 1.1rem; }
+h3 { margin: 12px 0 8px; font-size: 1rem; }
+a { color: var(--acc); }
+.muted { color: var(--muted); margin-top: -8px; }
+.error { color: #b91c1c; }
+.warning { background: #fef3c7; border: 1px solid #fcd34d; border-radius: 8px; padding: 8px 12px; margin: 0 0 12px; }
+.empty { color: var(--muted); text-align: center; }
+.depense { color: #a83c0a; }
+.recette { color: #1a55a8; }
+/* présence d'un document : réussite et échec, pas des montants */
+.yes { color: #15803d; }
+.no { color: #b91c1c; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; margin-bottom: 20px; }
+.head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.badge { display: inline-block; font-size: .75rem; font-weight: 600; padding: 0 6px; border-radius: 999px; background: var(--line); color: var(--ink); }
+
+@media (max-width: 599px) {
+  main { padding: 16px 12px; }
+  h1 { font-size: 1.3rem; }
+  .card { padding: 14px; margin-bottom: 14px; }
+  .wide-only { display: none !important; }
+}
