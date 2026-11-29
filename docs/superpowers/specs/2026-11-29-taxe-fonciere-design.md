@@ -1,15 +1,18 @@
-# Dépense automatique des avis de taxes foncières
+# Avis de taxes foncières et évolution des montants par année
 
 ## Intention
 
 Quand un avis de taxes foncières est ajouté à la main, l'application lit la somme à payer et crée la dépense, comme pour les appels de fonds. L'avis remplace la règle récurrente « Taxe foncière » comme source de ces dépenses.
+
+La page d'accueil montre en plus l'évolution des montants d'une année à l'autre.
 
 ## Objectifs et limites
 
 - Un document **ajouté à la main**, de type « Avis de taxes foncières », crée sa dépense sans autre action.
 - La règle récurrente « Taxe foncière » du logement est supprimée.
 - **Aucune opération n'est supprimée par l'application** : l'utilisateur s'en charge.
-- Le type « Avis de taxes foncières » ne peut pas être modifié, et l'interface dit pourquoi.
+- Le type « Avis de taxes foncières » ne peut pas être modifié, ni celui d'un document de ce type, et l'interface dit pourquoi.
+- La page d'accueil montre les montants d'une catégorie année par année.
 - Hors sujet : documents du syndic, autres impôts, mensualisation, échéanciers.
 
 ## Approches
@@ -21,7 +24,7 @@ Quand un avis de taxes foncières est ajouté à la main, l'application lit la s
 
 ## Comportement
 
-**Documents concernés** : source manuelle, type exactement « Avis de taxes foncières », pas encore traités (`expense_status` vide). Un document dont on change le type pour celui-ci est traité à la synchronisation suivante ; en sortir un document ne retire pas sa dépense.
+**Documents concernés** : source manuelle, type exactement « Avis de taxes foncières », pas encore traités (`expense_status` vide).
 
 **Lecture du PDF** :
 - montant : premier montant suivi de « € » après « Somme à payer ». Dans l'avis réel, il est trois lignes plus bas, des textes d'une autre colonne entre les deux ;
@@ -39,7 +42,33 @@ Quand un avis de taxes foncières est ajouté à la main, l'application lit la s
 
 > « Avis de taxes foncières » ne peut être ni renommé ni supprimé : l'application reconnaît les avis à ce nom pour créer la dépense à partir de la « Somme à payer » et supprimer la règle récurrente « Taxe foncière ».
 
-Changer le type d'un document donné reste possible.
+**Type des documents verrouillé** :
+- le type d'un document « Avis de taxes foncières » ne peut pas être changé : sur la page Documents, un texte remplace la liste déroulante, avec la même explication au survol et sous la liste des types ;
+- aucun autre document ne peut passer à ce type : il n'est proposé qu'à l'ajout. Sinon un clic par erreur serait sans retour et supprimerait la règle ;
+- le serveur refuse les deux cas ;
+- les autres types restent modifiables comme aujourd'hui.
+
+Un avis ajouté par erreur se corrige en le supprimant puis en rajoutant le fichier. Sa dépense reste dans les opérations et la règle supprimée ne revient pas.
+
+## Évolution par année (page d'accueil)
+
+Une nouvelle carte « Évolution par année », sous l'histogramme mensuel :
+
+```
+Évolution par année   [ Taxe foncière ▾ ]
+
+ 2024  ██████████         … €
+ 2025  ██████████████     … €
+ 2026  ████████           … €
+```
+
+- Une liste choisit la catégorie parmi celles qui ont des opérations dans le logement courant ; « Taxe foncière » par défaut, sinon la première. Le choix est gardé tant que l'application reste ouverte.
+- Une barre par année, avec son total : de la première à la dernière année ayant une opération de la catégorie (une année vide entre les deux s'affiche à 0).
+- Dépenses et rentrées sont des barres séparées, aux couleurs habituelles, si la catégorie a les deux.
+- Seules les opérations saisies comptent : pas d'aperçu, et l'année en cours reste partielle. Le « Mois affiché » n'a pas d'effet sur cette carte.
+- Sans aucune opération : « Aucune opération. »
+
+**Approches** : une catégorie au choix (**retenue**, sert aux taxes comme aux appels de fonds) ; la taxe foncière seule (une seule année de données aujourd'hui) ; le total de toutes les dépenses et rentrées (la taxe foncière y serait noyée).
 
 ## Contraintes
 
@@ -53,7 +82,8 @@ Changer le type d'un document donné reste possible.
 
 - Sans règle, l'aperçu de l'année suivante n'affiche plus la taxe foncière avant l'ajout de son avis.
 - Une règle « Taxe foncière » recréée à la main sera supprimée à l'avis suivant.
+- Le graphique de la taxe foncière n'aura qu'une barre tant que les anciens avis ou opérations ne sont pas ajoutés.
 
 ## Laissé à la réalisation
 
-Découpage des modules (la création de dépense est à partager avec `fundCallExpenses.ts`), messages d'erreur, mise à jour de README et CLAUDE.md.
+Découpage des modules (la création de dépense est à partager avec `fundCallExpenses.ts` ; le graphique annuel a son propre module), messages d'erreur, mise à jour de README et CLAUDE.md.
