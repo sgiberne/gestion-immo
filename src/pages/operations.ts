@@ -15,14 +15,19 @@ export async function renderOperations(box: HTMLElement): Promise<void> {
   let entries = initial;
 
   // Arrivée par un lien (page Documents) : on montre l'année de l'opération visée et on la met en évidence.
-  const focusId = parseHash(location.hash).params.get("op");
+  const { params } = parseHash(location.hash);
+  const focusId = params.get("op");
   const focused = entries.find((e) => e.id === focusId);
+  const adding = params.has("ajout"); // arrivée par « Ajouter une opération » depuis une autre page
   // la cible ne vaut que pour cette arrivée : un rechargement ne doit pas y ramener
-  if (focusId) history.replaceState(null, "", "#/operations");
+  if (focusId || adding) history.replaceState(null, "", "#/operations");
 
   box.innerHTML = `
-    <h1>Opérations — ${escapeHtml(property.name)}</h1>
-    <section class="card">
+    <div class="head">
+      <h1>Opérations — ${escapeHtml(property.name)}</h1>
+      <button type="button" class="wide-only" data-add>Ajouter une opération</button>
+    </div>
+    <section class="card" id="form-card" hidden>
       <h2 id="form-title">Nouvelle opération</h2>
       ${categories.length ? "" : `<p class="error">Ce logement n'a aucune catégorie. <a href="#/categories">Créez-en une</a> avant de saisir.</p>`}
       <form id="form">
@@ -42,7 +47,7 @@ export async function renderOperations(box: HTMLElement): Promise<void> {
         <label>Montant (€) <input id="amount" type="number" min="0.01" step="0.01" required /></label>
         <div class="actions">
           <button type="submit" id="submit" ${categories.length ? "" : "disabled"}>Ajouter</button>
-          <button type="button" class="ghost" id="cancel" hidden>Annuler</button>
+          <button type="button" class="ghost" id="cancel">Fermer</button>
         </div>
       </form>
     </section>
@@ -54,7 +59,8 @@ export async function renderOperations(box: HTMLElement): Promise<void> {
         <thead><tr><th>Date</th><th>Catégorie</th><th>Libellé</th><th class="num">Montant</th><th></th></tr></thead>
         <tbody id="rows"></tbody>
       </table></div>
-    </section>`;
+    </section>
+    <button type="button" class="fab" data-add>+ Opération</button>`;
 
   // Pagination par année : on affiche une année à la fois (par défaut l'année en cours, sinon la plus récente).
   const yearsOf = (): string[] => [...new Set(entries.map((e) => e.date.slice(0, 4)))].sort().reverse();
@@ -102,23 +108,51 @@ export async function renderOperations(box: HTMLElement): Promise<void> {
   let editingId: string | null = null;
   const form = $<HTMLFormElement>(box, "#form");
 
+  const formCard = $(box, "#form-card");
+  const showForm = (): void => {
+    formCard.hidden = false;
+    formCard.scrollIntoView({ behavior: "smooth", block: "start" }); // toujours depuis son titre
+  };
+
   const setEditing = (entry: Entry | null): void => {
+    // en quittant une modification, rien de l'opération modifiée ne doit passer dans la suivante
+    if (editingId && !entry) $<HTMLFormElement>(box, "#form").reset();
     editingId = entry?.id ?? null;
     $(box, "#form-title").textContent = entry ? "Modifier l'opération" : "Nouvelle opération";
     $(box, "#submit").textContent = entry ? "Enregistrer" : "Ajouter";
-    $(box, "#cancel").hidden = !entry;
+    $(box, "#cancel").textContent = entry ? "Annuler" : "Fermer";
     if (entry) {
       $<HTMLSelectElement>(box, "#type").value = entry.kind;
       $<HTMLInputElement>(box, "#date").value = entry.date;
       $<HTMLSelectElement>(box, "#category").value = entry.categoryId;
       $<HTMLInputElement>(box, "#label").value = entry.label;
       $<HTMLInputElement>(box, "#amount").value = (entry.cents / 100).toFixed(2);
-      form.scrollIntoView({ behavior: "smooth", block: "center" });
+      showForm();
     } else {
       $<HTMLInputElement>(box, "#label").value = "";
       $<HTMLInputElement>(box, "#amount").value = "";
     }
   };
+
+  const closeForm = (): void => {
+    const focused = formCard.contains(document.activeElement);
+    setEditing(null);
+    $<HTMLFormElement>(box, "#form").reset(); // le formulaire rouvrira vierge
+    formCard.hidden = true;
+    // le clavier ne perd pas sa place : le bouton qui rouvre le formulaire (selon la largeur)
+    if (focused) {
+      // un bouton masqué (display: none) n'a aucune boîte ; offsetParent ne vaut rien pour un bouton fixe
+      // après le masquage : le bouton flottant réapparaît. S'il est hors de l'écran (bouton d'en-tête), la page y revient.
+      [...box.querySelectorAll<HTMLElement>("[data-add]")].find((b) => b.getClientRects().length)?.focus();
+    }
+  };
+  const startAdding = (): void => {
+    if (editingId) setEditing(null);
+    showForm();
+    $<HTMLSelectElement>(box, "#type").focus({ preventScroll: true });
+  };
+  box.querySelectorAll("[data-add]").forEach((button) => button.addEventListener("click", startAdding));
+  if (adding) startAdding();
 
   form.addEventListener("submit", handler(async (ev) => {
     ev.preventDefault();
@@ -131,6 +165,8 @@ export async function renderOperations(box: HTMLElement): Promise<void> {
       label: $<HTMLInputElement>(box, "#label").value.trim(),
       cents,
     };
+    const wasEditing = editingId !== null;
+    const focusedInForm = form.contains(document.activeElement);
     try {
       if (editingId) await api(`/api/entries/${encodeURIComponent(editingId)}`, "PUT", payload);
       else await api(`${base}/entries`, "POST", payload);
@@ -139,12 +175,16 @@ export async function renderOperations(box: HTMLElement): Promise<void> {
       alert((err as Error).message);
       return;
     }
-    setEditing(null);
+    // une modification est finie ; après un ajout on reste là pour saisir le suivant
+    if (wasEditing) {
+      if (focusedInForm) $<HTMLButtonElement>(box, "#cancel").focus({ preventScroll: true });
+      closeForm();
+    } else setEditing(null);
     year = payload.date.slice(0, 4);
     drawRows();
   }));
 
-  $(box, "#cancel").addEventListener("click", () => setEditing(null));
+  $(box, "#cancel").addEventListener("click", closeForm);
 
   $(box, "#rows").addEventListener("click", handler(async (ev) => {
     const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>("button[data-act]");
@@ -158,7 +198,7 @@ export async function renderOperations(box: HTMLElement): Promise<void> {
     try {
       await api(`/api/entries/${encodeURIComponent(id)}`, "DELETE");
       entries = entries.filter((e) => e.id !== id);
-      if (editingId === id) setEditing(null);
+      if (editingId === id) closeForm();
       drawRows();
     } catch (err) {
       alert((err as Error).message);

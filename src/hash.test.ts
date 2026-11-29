@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { operationLink, parseHash } from "./hash";
+import { addOperationLink, operationLink, parseHash } from "./hash";
 
 describe("adresse de page", () => {
   it("sépare la page de ses paramètres", () => {
@@ -8,6 +8,12 @@ describe("adresse de page", () => {
     expect(parseHash("#/documents").page).toBe("documents");
     expect(parseHash("").page).toBe("");
     expect(parseHash("#/").params.get("op")).toBeNull();
+  });
+
+  it("fabrique le lien d'ajout d'une opération", () => {
+    const { page, params } = parseHash(addOperationLink);
+    expect(page).toBe("operations");
+    expect(params.has("ajout")).toBe(true);
   });
 
   it("fabrique le lien vers une opération", () => {
