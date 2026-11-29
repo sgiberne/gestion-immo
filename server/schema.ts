@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { exec, row, rows, run, tx } from "./db";
 import { DOCUMENT_TYPES, folderKey } from "./documentPaths";
+import { documentsTable, migrateDocuments } from "./documentsMigration";
 import { createProperty, findOrCreateCategory } from "./repository";
 import { NOTICE_KINDS, noticeKindOf } from "./noticeTypes";
 import type { Kind } from "./validation";
@@ -61,24 +62,15 @@ export function migrate(): void {
       key   TEXT PRIMARY KEY,
       value TEXT NOT NULL
     );
-    -- Documents conservés (fichiers dans DOCUMENTS_DIR et sur la clé, chemin relatif rel_path)
-    CREATE TABLE IF NOT EXISTS documents (
-      id               TEXT PRIMARY KEY,
-      property_id      TEXT NOT NULL REFERENCES properties(id),
-      name             TEXT NOT NULL,
-      type             TEXT NOT NULL,
-      source           TEXT NOT NULL CHECK (source IN ('syndic','manuel')),
-      doc_date         TEXT NOT NULL,
-      added_date       TEXT NOT NULL,
-      rel_path         TEXT NOT NULL,
-      size             INTEGER NOT NULL,
-      external_id      TEXT UNIQUE,
-      expense_status   TEXT CHECK (expense_status IN ('created','existing','failed')),
-      expense_entry_id TEXT,
-      expense_cents    INTEGER,
-      expense_error    TEXT,
-      seen             INTEGER NOT NULL DEFAULT 1
+    -- Premier relevé d'un syndic pour un logement : ses documents ne sont pas « nouveaux »
+    CREATE TABLE IF NOT EXISTS syndic_first_listing (
+      property_id TEXT NOT NULL,
+      origin      TEXT NOT NULL,
+      external_id TEXT NOT NULL,
+      PRIMARY KEY (property_id, origin, external_id)
     );
+    -- Documents conservés (fichiers dans DOCUMENTS_DIR et sur la clé, chemin relatif rel_path)
+    ${documentsTable("documents")}
     -- Part d'un avis payée par un logement, en centièmes de pour cent (absente = 100 %)
     CREATE TABLE IF NOT EXISTS type_shares (
       type_id     TEXT NOT NULL,
@@ -99,6 +91,9 @@ export function migrate(): void {
   }
 
   if (!hasColumn("documents", "printed")) exec("ALTER TABLE documents ADD COLUMN printed INTEGER NOT NULL DEFAULT 0");
+  migrateDocuments();
+  // Nom du syndic du logement, tel qu'écrit dans le .env
+  if (!hasColumn("properties", "syndic")) exec("ALTER TABLE properties ADD COLUMN syndic TEXT");
 
   if (isLegacy) importLegacyEntries();
   if (!row("SELECT id FROM properties LIMIT 1")) createProperty("Mon logement", true);

@@ -62,7 +62,7 @@ async function fetchOne(
   }
   storeDocument({
     propertyId, name: d.title, type: typeForFolder(d.folder), source: "syndic", docDate: d.date, addedDate: todayLocal(),
-    size: data.length, externalId: d.id, seen: seenFlag(d.id),
+    size: data.length, externalId: d.id, seen: seenFlag(d.id), fundCall: d.fundCall ? 1 : 0,
   }, data, keyOk);
 }
 

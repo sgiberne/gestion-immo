@@ -53,6 +53,15 @@ describe("documentRepository", () => {
     deleteDocumentRow(d.id);
   });
 
+  it("enregistre l'origine et la marque d'appel de fonds, vides par défaut", () => {
+    const plain = insertDocument(doc({ docDate: "2032-01-01" }));
+    const call = insertDocument(doc({ docDate: "2032-01-01", origin: "crypto https://un.example", fundCall: 1 }));
+    expect(plain).toMatchObject({ origin: "", fundCall: 0, adopted: 0 });
+    expect(call).toMatchObject({ origin: "crypto https://un.example", fundCall: 1, adopted: 0 });
+    deleteDocumentRow(plain.id);
+    deleteDocumentRow(call.id);
+  });
+
   it("une valeur undefined laisse la colonne inchangée", () => {
     const d = insertDocument(doc({ docDate: "2031-01-01" }));
     updateDocument(d.id, { expenseEntryId: "e1" });

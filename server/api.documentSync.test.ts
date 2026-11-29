@@ -225,6 +225,37 @@ describe("synchronisation avec le syndic et la clé", () => {
     }, { seed: (dir) => { dataDir = dir; } });
   });
 
+  it("retient à la réception quels documents sont des appels de fonds", async () => {
+    let dataDir = "";
+    await withSite(async ({ api }) => {
+      await sync(api);
+      const db = new DatabaseSync(path.join(dataDir, "immo.db"), { readOnly: true });
+      const found = db.prepare("SELECT external_id AS id, fund_call AS call FROM documents ORDER BY external_id").all();
+      db.close();
+      expect(found).toEqual([{ id: "101", call: 1 }, { id: "102", call: 1 }, { id: "103", call: 0 }]);
+    }, { seed: (dir) => { dataDir = dir; } });
+  });
+
+  it("supprimer un logement efface le souvenir de son premier relevé", async () => {
+    let dataDir = "";
+    const seed = (dir: string): void => {
+      dataDir = dir;
+      twoProperties(dir);
+      const db = new DatabaseSync(path.join(dir, "immo.db"));
+      db.exec(`CREATE TABLE syndic_first_listing (property_id TEXT NOT NULL, origin TEXT NOT NULL,
+        external_id TEXT NOT NULL, PRIMARY KEY (property_id, origin, external_id));
+        INSERT INTO syndic_first_listing VALUES ('a', 'o', '1'), ('b', 'o', '1')`);
+      db.close();
+    };
+    await withStorages(async ({ api }) => {
+      expect((await api.del("/api/properties/b")).status).toBe(204);
+      const db = new DatabaseSync(path.join(dataDir, "immo.db"), { readOnly: true });
+      const left = db.prepare("SELECT property_id AS id FROM syndic_first_listing").all();
+      db.close();
+      expect(left).toEqual([{ id: "a" }]);
+    }, {}, seed);
+  });
+
   it("un document rangé dans deux classeurs n'est téléchargé qu'une fois", async () => {
     await withSite(async ({ api }) => {
       await api.put("/api/documents/syndic-property", { propertyId: "a" });
