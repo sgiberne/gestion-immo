@@ -23,6 +23,12 @@ describe("documentRow", () => {
     expect(documentRow({ ...doc, source: "syndic" }, list)).not.toContain("data-delete");
   });
 
+  it("nomme la suppression : en blocs, un ✕ seul ressemble à la marque d'absence", () => {
+    const html = documentRow(doc, list);
+    expect(html).toContain('aria-label="Supprimer"');
+    expect(html).toContain('<span class="block-text">Supprimer</span>');
+  });
+
   it("échappe le nom", () => {
     expect(documentRow({ ...doc, name: "<b>" }, list)).toContain("&lt;b&gt;");
   });

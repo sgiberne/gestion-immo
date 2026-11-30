@@ -50,6 +50,10 @@ td[data-label="Libellé"], td[data-label="Nom"], td[data-label="Catégorie"] { o
   .stack-wide td input.edit, .stack-wide td select { flex: 1; width: 100%; max-width: 100%; }
 }
 
+/* texte d'un bouton à icône, montré seulement quand la liste des documents est en blocs */
+.block-text { display: none; }
+@container stack-wide (max-width: 900px) { .block-text { display: inline; margin-left: 6px; } }
+
 /* Case à cocher dans une zone tactile */
 .check { display: inline-flex; flex-direction: row; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; cursor: pointer; }
 .check:has(input:disabled) { cursor: not-allowed; }

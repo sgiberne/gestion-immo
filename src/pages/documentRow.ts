@@ -33,6 +33,6 @@ export function documentRow(d: DocumentRow, { types, lockedTypes }: DocumentList
     <td data-label="Dépense">${expenseCell(d.expense)}</td>
     <td data-label="Imprimé">${printedCell(d, printing)}</td>
     <td class="num">${d.source === "manuel"
-      ? `<button type="button" class="ghost danger" data-delete="${escapeHtml(d.id)}" title="Supprimer">✕</button>` : ""}</td>
+      ? `<button type="button" class="ghost danger" data-delete="${escapeHtml(d.id)}" title="Supprimer" aria-label="Supprimer">✕<span class="block-text">Supprimer</span></button>` : ""}</td>
   </tr>`;
 }
